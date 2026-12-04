@@ -186,7 +186,8 @@ export function calculateUpcomingAlerts(
       : `本年流年命宮落「${currentYearPt.ziweiYearlyPalaceName}」、塔羅流年「${currentYearPt.tarotYearCardName}」，以下整理未來三個月內由節氣交接與運勢切換引發的關鍵波動期。`;
 
   // 2. Build Ziwei astrolabe once
-  const timeIndex = Math.floor(((bHour + 1) % 24) / 2);
+  // 0 = 早子時 (00:00–00:59), 1..11 = 丑..亥時, 12 = 晚子時 (23:00–23:59) per iztro spec
+  const timeIndex = bHour === 23 ? 12 : Math.floor((bHour + 1) / 2);
   const astrolabe = astro.bySolar(
     `${bYear}-${bMonth}-${bDay}`,
     timeIndex,

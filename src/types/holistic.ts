@@ -675,6 +675,10 @@ export interface PdfExportConfig {
   edition: PdfReportEdition;
   reportScope: HoroscopeScope;
   sections: PdfExportSections;
+  consultationFocus?: string;
+  brandName?: string;
+  consultantSignoff?: string;
+  forceRegenerate?: boolean;
 }
 
 // ---------- Dual-Client Synastry (雙人合盤) Types ----------

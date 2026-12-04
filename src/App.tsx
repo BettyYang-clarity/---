@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Calendar,
   Cloud,
@@ -147,6 +147,9 @@ export default function App() {
     useState<AICrossSystemAnalysis | null>(null);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [pdfFeedback, setPdfFeedback] = useState<string | null>(null);
+  const clientDeepReportCacheRef = useRef<Map<string, ClientDeepPdfReport>>(
+    new Map()
+  );
 
   const showTransientNotice = useCallback((msg: string) => {
     setSyncError(null);
@@ -539,18 +542,35 @@ export default function App() {
 
       if (config.sections.aiSummary) {
         if (config.edition === 'handout') {
-          try {
-            const res = await fetch('/api/reading/client-report', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ chartSummary: reportPayload }),
-            });
-            const data = await res.json().catch(() => ({}));
-            if (res.ok && data.report) {
-              clientDeepReportForPdf = data.report as ClientDeepPdfReport;
+          const focusKey = (config.consultationFocus ?? '').trim();
+          const deepCacheKey = `${activeClient.id}|${targetDate}|${reportScope}|${focusKey}`;
+          const cachedDeep = config.forceRegenerate
+            ? null
+            : clientDeepReportCacheRef.current.get(deepCacheKey) ?? null;
+
+          if (cachedDeep) {
+            clientDeepReportForPdf = cachedDeep;
+          } else {
+            try {
+              const res = await fetch('/api/reading/client-report', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  chartSummary: reportPayload,
+                  consultationFocus: focusKey || undefined,
+                }),
+              });
+              const data = await res.json().catch(() => ({}));
+              if (res.ok && data.report) {
+                clientDeepReportForPdf = data.report as ClientDeepPdfReport;
+                clientDeepReportCacheRef.current.set(
+                  deepCacheKey,
+                  clientDeepReportForPdf
+                );
+              }
+            } catch {
+              // Fall through to summary fallback or deterministic 3-system guide
             }
-          } catch {
-            // Fall through to summary fallback or deterministic 3-system guide
           }
 
           if (!clientDeepReportForPdf) {
@@ -623,6 +643,8 @@ export default function App() {
         clientDeepReport: clientDeepReportForPdf,
         crossSystemAnalysis: crossSystemForPdf,
         sections: config.sections,
+        brandName: config.brandName,
+        consultantSignoff: config.consultantSignoff,
       });
 
       const editionName =

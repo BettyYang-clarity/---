@@ -814,7 +814,53 @@ const CLIENT_SYSTEM_INSTRUCTION = `你是一位清晰、客觀、一針見血且
 4. 聚焦在「現階段核心局勢、關鍵盲點與風險提醒、以及可立刻落地的行動步驟」，讓閱讀體驗明快、有料、具說服力。`;
 
 const app = express();
+app.set('trust proxy', 1);
 app.use(express.json({ limit: '256kb' }));
+
+// Sliding-window in-memory rate limiter for AI endpoints to prevent accidental/abusive quota drain
+const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000; // 10 minutes
+const RATE_LIMIT_MAX_REQUESTS = 30;
+const aiRateLimitStore = new Map<string, number[]>();
+
+function aiRateLimitMiddleware(
+  req: express.Request,
+  res: express.Response,
+  next: express.NextFunction
+) {
+  const clientIp =
+    (typeof req.headers['x-forwarded-for'] === 'string'
+      ? req.headers['x-forwarded-for'].split(',')[0]?.trim()
+      : '') ||
+    req.ip ||
+    'unknown';
+  const now = Date.now();
+  const windowStart = now - RATE_LIMIT_WINDOW_MS;
+
+  // Periodic lightweight cleanup to bound memory usage
+  if (aiRateLimitStore.size > 500) {
+    for (const [key, stamps] of aiRateLimitStore.entries()) {
+      const recent = stamps.filter((t) => t > windowStart);
+      if (recent.length === 0) aiRateLimitStore.delete(key);
+      else aiRateLimitStore.set(key, recent);
+    }
+  }
+
+  const timestamps = (aiRateLimitStore.get(clientIp) ?? []).filter(
+    (t) => t > windowStart
+  );
+  if (timestamps.length >= RATE_LIMIT_MAX_REQUESTS) {
+    res.status(429).json({
+      code: 'LOCAL_RATE_LIMIT',
+      error: 'AI 解盤請求過於頻繁，請稍候幾分鐘再試。您的排盤與命主管理功能皆不受影響。',
+    });
+    return;
+  }
+  timestamps.push(now);
+  aiRateLimitStore.set(clientIp, timestamps);
+  next();
+}
+
+app.use('/api/reading', aiRateLimitMiddleware);
 
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true, aiConfigured: Boolean(getGeminiClient()) });
@@ -1213,8 +1259,17 @@ app.post('/api/reading/client-report', async (req, res) => {
     return;
   }
 
+  const consultationFocus =
+    typeof req.body?.consultationFocus === 'string'
+      ? req.body.consultationFocus.trim().slice(0, 400)
+      : '';
+
   try {
-    const prompt = `請依據以下已精密計算完成的個人全息命盤與未來時間軸 JSON 數據，為這位客戶撰寫一份「內容扎實、白話易懂、有命盤依據、有未來策略」的正式交付閱讀版報告。
+    const focusBlock = consultationFocus
+      ? `\n【本次諮詢背景與客戶特別關心的問題】\n${consultationFocus}\n請務必在「今年流年攻守藍圖」、「大限十年戰略」與「行動清單」中，直接結合命盤依據具體回應這個背景與提問，讓客戶感到高度量身訂製。\n`
+      : '';
+
+    const prompt = `請依據以下已精密計算完成的個人全息命盤與未來時間軸 JSON 數據，為這位客戶撰寫一份「內容扎實、白話易懂、有命盤依據、有未來策略」的正式交付閱讀版報告。${focusBlock}
 
 請特別注意：
 1. 三系統解碼（threeSystems）：讓客戶清楚知道「紫微斗數看人生舞台與決策劇本」、「子平八字看先天能量底盤與節奏」、「生日塔羅密碼看內在原型與靈魂功課」各自帶來的具體訊息，並用 3 則 crossSystemResonance 說明三個系統共同印證的核心結論。

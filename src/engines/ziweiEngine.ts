@@ -62,8 +62,8 @@ export function calculateZiweiChart(
   const [bYear, bMonth, bDay] = solarBirthDate.split('-').map(Number);
   const [bHour] = birthTime.split(':').map(Number);
 
-  // 0~11 mapping 子~亥時
-  const timeIndex = Math.floor(((bHour + 1) % 24) / 2);
+  // 0 = 早子時 (00:00–00:59), 1..11 = 丑..亥時, 12 = 晚子時 (23:00–23:59) per iztro spec
+  const timeIndex = bHour === 23 ? 12 : Math.floor((bHour + 1) / 2);
 
   const astrolabe = astro.bySolar(
     `${bYear}-${bMonth}-${bDay}`,

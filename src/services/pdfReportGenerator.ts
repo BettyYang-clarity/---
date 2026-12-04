@@ -35,6 +35,8 @@ export interface HolisticPdfExportInput {
   clientDeepReport?: ClientDeepPdfReport | null;
   crossSystemAnalysis?: AICrossSystemAnalysis | null;
   sections?: PdfExportSections;
+  brandName?: string;
+  consultantSignoff?: string;
 }
 
 export const DEFAULT_PDF_SECTIONS: PdfExportSections = {
@@ -188,18 +190,21 @@ class EditorialCanvasDoc {
   private targetDate: string;
   private scopeLabel: string;
   private edition: PdfReportEdition;
+  private brandName: string;
   private chapterCounter = 0;
 
   constructor(
     clientName: string,
     targetDate: string,
     scopeLabel: string,
-    edition: PdfReportEdition = 'consultant'
+    edition: PdfReportEdition = 'consultant',
+    brandName = ''
   ) {
     this.clientName = clientName;
     this.targetDate = targetDate;
     this.scopeLabel = scopeLabel;
     this.edition = edition;
+    this.brandName = brandName.trim();
     this.newPage(true);
   }
 
@@ -397,8 +402,9 @@ class EditorialCanvasDoc {
       ctx.textBaseline = 'top';
       ctx.font = `400 17px ${FONT_SANS}`;
       ctx.fillStyle = COLORS.textMuted;
-      const footerLeft =
-        this.edition === 'handout'
+      const footerLeft = this.brandName
+        ? `${this.brandName} · ${this.edition === 'handout' ? '個人專屬人生指南' : '全息人生地圖專業報告書'} · 報告生成日 ${exportedAt}`
+        : this.edition === 'handout'
           ? `個人專屬人生指南（交付閱讀版） · 報告生成日 ${exportedAt}`
           : `全息人生地圖工作台｜東方命理 × 西方原型 · 報告生成日 ${exportedAt}`;
       ctx.fillText(footerLeft, MARGIN_X, lineY + 14);
@@ -444,9 +450,11 @@ function renderMasthead(doc: EditorialCanvasDoc, input: HolisticPdfExportInput) 
   let by = doc.y + 30;
   ctx.font = `500 18px ${FONT_SANS}`;
   ctx.fillStyle = COLORS.goldLight;
-  const bannerKicker = isHandout
-    ? `個人運勢與行動指南 ｜ 交付閱讀版（${SCOPE_LABELS[activeScope]}視角）`
-    : `東方命理 × 西方原型 ｜ 全息人生地圖專業報告書（${SCOPE_LABELS[activeScope]}視角）`;
+  const bannerKicker = input.brandName?.trim()
+    ? `${input.brandName.trim()} ｜ ${isHandout ? `個人運勢與行動指南（${SCOPE_LABELS[activeScope]}視角）` : `全息人生地圖專業報告書（${SCOPE_LABELS[activeScope]}視角）`}`
+    : isHandout
+      ? `個人運勢與行動指南 ｜ 交付閱讀版（${SCOPE_LABELS[activeScope]}視角）`
+      : `東方命理 × 西方原型 ｜ 全息人生地圖專業報告書（${SCOPE_LABELS[activeScope]}視角）`;
   ctx.fillText(
     doc.fitText(bannerKicker, innerW, `500 18px ${FONT_SANS}`),
     MARGIN_X + 36,
@@ -3359,10 +3367,24 @@ export async function exportHolisticPdfReport(
     input.client.name,
     input.targetDate,
     SCOPE_LABELS[input.activeScope],
-    edition
+    edition,
+    input.brandName ?? ''
   );
 
   renderMasthead(editorialDoc, input);
+
+  // Optional warm consultant greeting / sign-off right beneath the cover
+  if (input.consultantSignoff?.trim()) {
+    drawClientEditorialCard(editorialDoc, {
+      kicker: input.brandName?.trim()
+        ? `來自 ${input.brandName.trim()} 的卷首寄語`
+        : '給你的卷首寄語',
+      accent: COLORS.gold,
+      headline: `致 ${input.client.name}`,
+      bgTint: '#FCF9F0',
+      blocks: [{ text: input.consultantSignoff.trim() }],
+    });
+  }
 
   if (edition === 'handout') {
     // Handout Edition: Narrative story flow from Self-Understanding -> Decadal & Yearly Strategy -> Future Timeline -> Emotional Rhythm & Checklist

@@ -76,6 +76,17 @@ function getEditionDefaultSections(
   };
 }
 
+const BRAND_NAME_STORAGE_KEY = 'holistic_pdf_brand_name_v1';
+
+function loadSavedBrandName(): string {
+  if (typeof window === 'undefined') return '';
+  try {
+    return window.localStorage.getItem(BRAND_NAME_STORAGE_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
 export const PdfExportModal: React.FC<PdfExportModalProps> = ({
   isOpen,
   onClose,
@@ -96,6 +107,10 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
   const [sections, setSections] = useState<PdfExportSections>(() =>
     getEditionDefaultSections('handout', hasNotes)
   );
+  const [consultationFocus, setConsultationFocus] = useState('');
+  const [brandName, setBrandName] = useState<string>(() => loadSavedBrandName());
+  const [consultantSignoff, setConsultantSignoff] = useState('');
+  const [forceRegenerate, setForceRegenerate] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
@@ -257,7 +272,20 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
 
   const handleConfirm = async () => {
     if (selectedChapters.length === 0 || isExporting) return;
-    await onConfirmExport({ edition, reportScope, sections });
+    try {
+      window.localStorage.setItem(BRAND_NAME_STORAGE_KEY, brandName.trim());
+    } catch {
+      // Ignore storage errors
+    }
+    await onConfirmExport({
+      edition,
+      reportScope,
+      sections,
+      consultationFocus: consultationFocus.trim() || undefined,
+      brandName: brandName.trim() || undefined,
+      consultantSignoff: consultantSignoff.trim() || undefined,
+      forceRegenerate,
+    });
   };
 
   return (
@@ -432,6 +460,87 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
                   </div>
                 </div>
               )}
+            </div>
+          </section>
+
+          {/* Step 2.5: Personalization, Consultation Context & Brand Sign-off */}
+          <section className="rounded-md border border-[#DDD6C7] bg-white p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="text-xs font-semibold text-[#152924]">
+                  量身定制與品牌落款（選填，大幅提升客戶閱讀共鳴）
+                </div>
+                <div className="mt-0.5 text-[11.5px] text-[#6B7974]">
+                  填入客戶目前關心的議題讓 AI 精準回應；品牌名稱會自動記住於本機
+                </div>
+              </div>
+              {isHandout && (
+                <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11.5px] text-[#52605B]">
+                  <input
+                    type="checkbox"
+                    checked={forceRegenerate}
+                    onChange={(e) => setForceRegenerate(e.target.checked)}
+                    className="h-3.5 w-3.5 rounded border-[#C5BDAF] accent-[#152924]"
+                  />
+                  強制重新生成 AI 內容（忽略快取）
+                </label>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="pdf-consultation-focus"
+                  className="block text-[11.5px] font-medium text-[#354540]"
+                >
+                  本次諮詢背景／客戶特別想問的方向
+                </label>
+                <input
+                  id="pdf-consultation-focus"
+                  type="text"
+                  maxLength={400}
+                  value={consultationFocus}
+                  onChange={(e) => setConsultationFocus(e.target.value)}
+                  placeholder="例：正在評估年底轉職或創業，也想看今年感情進展"
+                  className="mt-1 w-full rounded border border-[#DDD6C7] bg-[#FAF8F3] px-3 py-1.5 text-xs text-[#152924] placeholder:text-[#9AA5A0] focus:border-[#152924] focus:bg-white focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="pdf-brand-name"
+                  className="block text-[11.5px] font-medium text-[#354540]"
+                >
+                  顧問／品牌落款名稱（顯示於封面與頁尾）
+                </label>
+                <input
+                  id="pdf-brand-name"
+                  type="text"
+                  maxLength={60}
+                  value={brandName}
+                  onChange={(e) => setBrandName(e.target.value)}
+                  placeholder="例：ClarityWay 人生策略工作室"
+                  className="mt-1 w-full rounded border border-[#DDD6C7] bg-[#FAF8F3] px-3 py-1.5 text-xs text-[#152924] placeholder:text-[#9AA5A0] focus:border-[#152924] focus:bg-white focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="pdf-consultant-signoff"
+                className="block text-[11.5px] font-medium text-[#354540]"
+              >
+                給客戶的卷首寄語（顯示於封面下方，不填則略過）
+              </label>
+              <textarea
+                id="pdf-consultant-signoff"
+                rows={2}
+                maxLength={300}
+                value={consultantSignoff}
+                onChange={(e) => setConsultantSignoff(e.target.value)}
+                placeholder="例：這份報告整理了你今年到未來幾年的節奏重點，希望能陪你在關鍵選擇前多一份踏實與方向感。"
+                className="mt-1 w-full resize-none rounded border border-[#DDD6C7] bg-[#FAF8F3] px-3 py-1.5 text-xs text-[#152924] placeholder:text-[#9AA5A0] focus:border-[#152924] focus:bg-white focus:outline-none"
+              />
             </div>
           </section>
 
