@@ -3191,11 +3191,36 @@ function renderClientThreeSystemsAndSelfSection(
 function renderClientDecadalAndYearlySection(
   doc: EditorialCanvasDoc,
   report: ClientDeepPdfReport,
-  targetDate: string
+  targetDate: string,
+  activeScope: HoroscopeScope
 ) {
+  const scopeLabel = SCOPE_LABELS[activeScope];
+  const scopeHeadlineMap: Record<HoroscopeScope, string> = {
+    origin: `大限十年戰略與先天本命四維格局`,
+    decadal: `大限十年戰略與本階段四維攻守藍圖`,
+    yearly: `大限十年戰略與 ${targetDate.slice(0, 4)} 流年攻守藍圖`,
+    monthly: `大限戰略與 ${targetDate.slice(0, 7)} 流月攻守藍圖`,
+    daily: `大限戰略與 ${targetDate} 流日決策藍圖`,
+  };
+  const scopeCardKickerMap: Record<HoroscopeScope, string> = {
+    origin: '二、先天本命整體運作方針',
+    decadal: '二、本十年大限整體攻守方針',
+    yearly: `二、${targetDate.slice(0, 4)} 今年整體攻守方針`,
+    monthly: `二、${targetDate.slice(0, 7)} 本月整體攻守方針`,
+    daily: `二、${targetDate} 當日互動與決策方針`,
+  };
+  const domainPrefixMap: Record<HoroscopeScope, string> = {
+    origin: '本命',
+    decadal: '大限',
+    yearly: '今年',
+    monthly: '本月',
+    daily: '當日',
+  };
+  const dPrefix = domainPrefixMap[activeScope];
+
   doc.drawSectionHeader(
-    `大限十年戰略與 ${targetDate.slice(0, 4)} 流年攻守藍圖`,
-    '看懂目前十年主線與換軌準備，並取得今年事業、財運、感情、健康的具體執行方向'
+    scopeHeadlineMap[activeScope],
+    `聚焦「${scopeLabel}」視角，兼顧十年大限換軌準備與事業、財運、感情、健康的具體執行方向`
   );
 
   // Decadal Strategy Card
@@ -3223,9 +3248,9 @@ function renderClientDecadalAndYearlySection(
     ],
   });
 
-  // Yearly Overall Strategy Card
+  // Scope-Aligned Overall Strategy Card
   drawClientEditorialCard(doc, {
-    kicker: `二、${targetDate.slice(0, 4)} 今年整體攻守方針`,
+    kicker: scopeCardKickerMap[activeScope],
     accent: COLORS.gold,
     headline: report.yearlyActionPlan.headline,
     bgTint: '#FCF9F0',
@@ -3255,12 +3280,12 @@ function renderClientDecadalAndYearlySection(
           : '#FCF9F0';
 
     drawClientEditorialCard(doc, {
-      kicker: `今年【${d.domain}】深度策略  ·  ${lightText}（${d.statusLabel}）`,
+      kicker: `${dPrefix}【${d.domain}】深度策略  ·  ${lightText}（${d.statusLabel}）`,
       accent: lightColor,
       headline: `${d.domain}局勢：${d.statusLabel}`,
       bgTint,
       blocks: [
-        { label: '今年現象', labelColor: COLORS.inkGreen, text: d.situation },
+        { label: `${dPrefix}現象`, labelColor: COLORS.inkGreen, text: d.situation },
         { label: '順風機會', labelColor: COLORS.green, text: d.opportunity },
         { label: '風險紅線', labelColor: COLORS.vermilion, text: d.riskWarning },
         { label: '具體行動', labelColor: COLORS.slateBlue, text: d.concreteAction },
@@ -3364,15 +3389,29 @@ function renderHandoutCheatSheetAndCalendar(
   doc: EditorialCanvasDoc,
   input: HolisticPdfExportInput
 ) {
-  const { client, ziwei, bazi, tarot, targetDate } = input;
+  const { client, ziwei, bazi, tarot, targetDate, activeScope } = input;
   const year = targetDate.slice(0, 4);
   const guidance = calculateLifeGuidance(client, ziwei, bazi, tarot, targetDate);
   const flow = calculateEmotionalFlow(client, targetDate);
+  const digest = buildScopeExecutiveDigest(ziwei, bazi, tarot, targetDate, activeScope);
 
   doc.drawSectionHeader(
-    `一頁人生速查卡與 ${year} 全年攻守月曆`,
-    '方便隨時翻閱的核心定位總表，一眼掌握今年 12 個月該主動推進或低調蓄能的節奏'
+    `一頁人生速查卡與 ${year} 全年攻守月曆（${SCOPE_LABELS[activeScope]}視角）`,
+    `本次聚焦「${digest.headline}」，方便隨時翻閱核心定位與全年 12 個月攻守節奏`
   );
+
+  // Selected Scope Focus Strip (Visibly adapts to 本命 / 大限 / 流年 / 流月 / 流日)
+  drawClientEditorialCard(doc, {
+    kicker: `當前鎖定視角：${SCOPE_LABELS[activeScope]}（推演日 ${targetDate}）`,
+    accent: COLORS.slateBlue,
+    headline: digest.headline,
+    bgTint: '#F3F7FA',
+    blocks: [
+      { label: '紫微焦點', labelColor: COLORS.inkGreen, text: digest.ziweiPoint },
+      { label: '八字焦點', labelColor: COLORS.pine, text: digest.baziPoint },
+      { label: '塔羅焦點', labelColor: COLORS.gold, text: digest.tarotPoint },
+    ],
+  });
 
   // Part A: 3-Column Core Identity Strip
   const ming = ziwei.palaces[ziwei.mingPalaceIndex];
@@ -3701,7 +3740,8 @@ export async function exportHolisticPdfReport(
         renderClientDecadalAndYearlySection(
           editorialDoc,
           input.clientDeepReport,
-          input.targetDate
+          input.targetDate,
+          input.activeScope
         );
       } else if (input.aiSummary) {
         renderAISummarySection(editorialDoc, input);

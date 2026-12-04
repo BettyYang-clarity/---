@@ -930,6 +930,29 @@ async function generateWithFallback(
   }
 }
 
+function buildScopeDirective(chartSummary: Record<string, unknown>): string {
+  const tc = (chartSummary?.targetContext ?? {}) as {
+    activeScope?: string;
+    activeScopeLabel?: string;
+    targetDate?: string;
+  };
+  const scope = tc.activeScope ?? 'yearly';
+  const targetDate = tc.targetDate ?? '';
+  switch (scope) {
+    case 'origin':
+      return `【本次運限聚焦：本命原局（先天一生格局）】\n請將主要篇幅放在命主的先天體質、一輩子的天賦優勢、核心人格結構、長期事業財富與親密關係模式，不必過度著墨單一短期月份的微幅波動。`;
+    case 'decadal':
+      return `【本次運限聚焦：大限・大運（十年中期戰略，基準日 ${targetDate}）】\n請以紫微「大限命宮與大限四化」與八字「現行大運十神與喜忌」為最高優先依據，深度剖析這 10 年的主線賽道、目前處於開局／深耕／收尾的策略，以及銜接下一個大限前的關鍵佈局。`;
+    case 'monthly':
+      return `【本次運限聚焦：流月節律（${targetDate.slice(0, 7)} 當月 30 天攻守）】\n請特別鎖定「${targetDate.slice(0, 7)}」的紫微流月命宮與流月四化、八字流月干支十神（對照身強弱喜用神），以及塔羅個人流月牌（currentMonthCard），具體給出這個月最適合推進的事與最需要避開的雷區。`;
+    case 'daily':
+      return `【本次運限聚焦：流日氣場（${targetDate} 當日決策與互動）】\n請結合當日紫微流日命宮與四化、八字流日干支十神，以及所屬流月／流年背景，針對「這一天」的溝通、簽約、決策與情緒管理給出具體務實提醒。`;
+    case 'yearly':
+    default:
+      return `【本次運限聚焦：流年運勢（${targetDate.slice(0, 4)} 年度攻守）】\n請以今年紫微流年命宮與流年四化、八字流年干支十神神煞（對照身強弱喜用神），以及個人流年塔羅牌為核心，展開今年事業、財運、感情、健康的具體攻守策略。`;
+  }
+}
+
 app.post('/api/reading/summary', async (req, res) => {
   const chartSummary = req.body?.chartSummary;
   if (!chartSummary || typeof chartSummary !== 'object' || !chartSummary.ziwei || !chartSummary.bazi || !chartSummary.tarot) {
@@ -953,20 +976,23 @@ app.post('/api/reading/summary', async (req, res) => {
     req.body?.operationMode === 'client' ? 'client' : 'consultant';
 
   try {
+    const scopeDirective = buildScopeDirective(chartSummary);
     const prompt =
       operationMode === 'client'
-        ? `請依據以下已運算完成的個人全息命盤 JSON 數據，產出 4 張【清晰直白、客觀務實】的個人運勢與策略重點卡片（對象為命主本人，請用「你」稱呼，不堆砌生硬命理術語，也不要寫空泛雞湯，直接講明核心特質、今年攻守重點、現實盲點與可執行行動）：
-- 「當前流年運勢與心理課題」的 indicators 必須嚴格包含 事業、財運、感情、健康 四項，每項用俐落白話點出當下局勢與具體策略。
+        ? `請依據以下已運算完成的個人全息命盤 JSON 數據，產出 4 張【清晰直白、客觀務實】的個人運勢與策略重點卡片（對象為命主本人，請用「你」稱呼，不堆砌生硬命理術語，也不要寫空泛雞湯，直接講明核心特質、當前運限攻守重點、現實盲點與可執行行動）：
+${scopeDirective}
+- 「當前流年運勢與心理課題」的 indicators 必須嚴格包含 事業、財運、感情、健康 四項，每項用俐落白話點出在所選運限下的局勢與具體策略。
 - 語氣保持專業顧問的客觀與直接，有重點、有取捨、好執行。
 
 底層運算參考 JSON（請轉譯為直白策略分析，不要照抄術語）：
 ${JSON.stringify(chartSummary, null, 2)}`
         : `請依據以下前端精密排盤系統已計算完成的「全息人生地圖 JSON 數據」，產出 Stage 1 四張精要解盤卡片。
+${scopeDirective}
 請特別注意：
-- 「紫微」部分已套用勸學齋庚干四化（太陽祿、武曲權、太陰科、天同忌），請直接使用 JSON 中的星曜與四化表。
-- 「八字」部分已包含十神、藏干、星運長生與古典神煞，請適度結合重點神煞與五行結構論斷。
-- 「塔羅」部分請精準引用所屬家族、人格牌、靈魂牌、陰影/導師牌（若為 19-10-1 特例或無陰影牌請明確依 JSON 說明）以及個人流年牌。
-- 「當前流年運勢與心理課題」的 indicators 必須嚴格包含 事業、財運、感情、健康 四項。
+- 「紫微」部分已套用勸學齋庚干四化（太陽祿、武曲權、太陰科、天同忌），空宮已自動借對宮主星，請直接使用 JSON 中的星曜與四化表。
+- 「八字」部分已包含身強弱、喜用神／忌神、原局刑沖合害、十神、藏干、星運長生與古典神煞，請優先結合喜用神與重點神煞論斷。
+- 「塔羅」部分請精準引用所屬家族、人格牌、靈魂牌、陰影/導師牌（若為 19-10-1 特例或無陰影牌請明確依 JSON 說明）以及個人流年／流月牌。
+- 「當前流年運勢與心理課題」的 indicators 必須嚴格包含 事業、財運、感情、健康 四項，並緊扣上述所選運限視角。
 
 命盤結構化 JSON：
 ${JSON.stringify(chartSummary, null, 2)}`;
@@ -1052,8 +1078,21 @@ app.post('/api/reading/chat', async (req, res) => {
 
   const operationMode =
     req.body?.operationMode === 'client' ? 'client' : 'consultant';
+  const focusSystem =
+    req.body?.focusSystem === 'ziwei' ||
+    req.body?.focusSystem === 'bazi' ||
+    req.body?.focusSystem === 'tarot'
+      ? (req.body.focusSystem as 'ziwei' | 'bazi' | 'tarot')
+      : null;
+  const learningStyle =
+    req.body?.learningStyle === 'client_script' ? 'client_script' : 'teach';
+  const selectedElementContext =
+    typeof req.body?.selectedElementContext === 'string'
+      ? req.body.selectedElementContext.trim().slice(0, 600)
+      : '';
 
   try {
+    const scopeDirective = buildScopeDirective(chartSummary);
     const historyTranscript =
       sanitizedHistory.length > 0
         ? `\n\n【先前諮詢對話紀錄】\n${sanitizedHistory
@@ -1061,9 +1100,73 @@ app.post('/api/reading/chat', async (req, res) => {
             .join('\n\n')}`
         : '';
 
-    const fullPrompt =
-      operationMode === 'client'
-        ? `【底層命盤參考數據（請完全據此推論，但以清晰白話轉譯，避免艱澀術語）】
+    let fullPrompt: string;
+    let activeSystemInstruction =
+      operationMode === 'client' ? CLIENT_SYSTEM_INSTRUCTION : SYSTEM_INSTRUCTION;
+
+    if (focusSystem) {
+      const systemMeta: Record<
+        'ziwei' | 'bazi' | 'tarot',
+        { name: string; focusData: unknown; methodHint: string }
+      > = {
+        ziwei: {
+          name: '紫微斗數（勸學齋規則・庚干陽武陰同）',
+          focusData: {
+            client: chartSummary.client,
+            targetContext: chartSummary.targetContext,
+            ziwei: chartSummary.ziwei,
+          },
+          methodHint:
+            '請專注於紫微斗數的宮位、主星、空宮借對宮主星、三方四正與五層四化飛星邏輯，不要把篇幅分散到八字或塔羅（除非提問主動問到對照）。',
+        },
+        bazi: {
+          name: '子平八字（四柱十神・身強弱喜用神・原局合沖・古典神煞）',
+          focusData: {
+            client: chartSummary.client,
+            targetContext: chartSummary.targetContext,
+            bazi: chartSummary.bazi,
+          },
+          methodHint:
+            '請專注於子平八字的日主五行、月令得令與身強弱、扶抑喜用神／忌神、原局刑沖合害、大運流年十神與神煞，不要把篇幅分散到紫微或塔羅。',
+        },
+        tarot: {
+          name: 'Mary K. Greer 生日塔羅密碼（人格／靈魂／家族／陰影／流年／流月牌）',
+          focusData: {
+            client: chartSummary.client,
+            targetContext: chartSummary.targetContext,
+            tarot: chartSummary.tarot,
+          },
+          methodHint:
+            '請專注於 Mary K. Greer 生日塔羅的人格牌、靈魂牌、星座家族、陰影／導師牌、19-10-1 特例、流年牌與流月牌的原型心理意涵，不要把篇幅分散到紫微或八字。',
+        },
+      };
+
+      const meta = systemMeta[focusSystem];
+      const styleInstruction =
+        learningStyle === 'teach'
+          ? `【回覆模式：老師教學模式】\n提問者正在邊看這張命盤邊學習「${meta.name}」。請像一位思路清晰、親切的資深命理老師：\n1. 先講「看盤步驟／判斷口訣」（你第一步先看哪裡、第二步抓什麼重點）。\n2. 直接帶入這張盤上真實存在的數據一步步示範推論過程。\n3. 最後總結 1～2 個「下次遇到類似命盤可以直接套用的學習重點」。`
+          : `【回覆模式：實戰諮詢話術模式】\n提問者想學習「怎麼把這個命盤訊號用溫潤、專業、不嚇人的白話講給客戶聽」。請：\n1. 先用 1～2 句簡短點出背後的命盤依據。\n2. 直接提供一段「可以直接對客戶說的示範諮詢話術」（用「你」稱呼客戶，溫暖、具體、有方向感）。\n3. 補充 1 個「諮詢時建議順勢追問客戶的提問句」。`;
+
+      fullPrompt = `【單系統聚焦：${meta.name}】
+${meta.methodHint}
+${scopeDirective}
+${selectedElementContext ? `\n【使用者目前在畫面上點選檢視的焦點】\n${selectedElementContext}\n` : ''}
+${styleInstruction}
+
+【該系統結構化命盤數據（唯一事實來源，嚴禁重算）】
+${JSON.stringify(meta.focusData, null, 2)}
+${historyTranscript}
+
+【使用者的提問】
+${question}
+
+請使用清晰的繁體中文（zh-TW）小標題與重點條列回覆，長度約 250~550 字，讓提問者真正學懂這個盤的判讀方法。`;
+      activeSystemInstruction = SYSTEM_INSTRUCTION;
+    } else {
+      fullPrompt =
+        operationMode === 'client'
+          ? `【底層命盤參考數據（請完全據此推論，但以清晰白話轉譯，避免艱澀術語）】
+${scopeDirective}
 ${JSON.stringify(chartSummary, null, 2)}
 ${historyTranscript}
 
@@ -1071,21 +1174,20 @@ ${historyTranscript}
 ${question}
 
 請直接以第二人稱「你」清晰、客觀地回覆（可用小標題與重點條列，約 220~450 字）。不要堆砌難懂的命理術語，也不要過度安撫煽情，直接指出核心局勢、機會與風險盲點，最後給出 1~2 個務實可落地的行動建議。`
-        : `【命主全息命盤結構化數據（唯一事實來源，請勿重算）】
+          : `【命主全息命盤結構化數據（唯一事實來源，請勿重算）】
+${scopeDirective}
 ${JSON.stringify(chartSummary, null, 2)}
 ${historyTranscript}
 
 【本次深入解析／追問】
 ${question}
 
-請以清晰的條理回覆（可使用小標題與條列重點，長度約 250~550 字），務必三系統交叉印證（紫微星曜四化 × 八字十神五行神煞 × 塔羅原型與流年牌），最後給出 1~2 項具體可執行的「造命行動」與「心理覺察提問」。`;
+請以清晰的條理回覆（可使用小標題與條列重點，長度約 250~550 字），務必三系統交叉印證（紫微星曜四化 × 八字十神五行神煞 × 塔羅原型與流年／流月牌），最後給出 1~2 項具體可執行的「造命行動」與「心理覺察提問」。`;
+    }
 
     const response = await generateWithFallback(ai, {
       contents: fullPrompt,
-      systemInstruction:
-        operationMode === 'client'
-          ? CLIENT_SYSTEM_INSTRUCTION
-          : SYSTEM_INSTRUCTION,
+      systemInstruction: activeSystemInstruction,
     });
 
     const answer = (response.text ?? '').trim();
@@ -1265,18 +1367,21 @@ app.post('/api/reading/client-report', async (req, res) => {
       : '';
 
   try {
+    const scopeDirective = buildScopeDirective(chartSummary);
     const focusBlock = consultationFocus
-      ? `\n【本次諮詢背景與客戶特別關心的問題】\n${consultationFocus}\n請務必在「今年流年攻守藍圖」、「大限十年戰略」與「行動清單」中，直接結合命盤依據具體回應這個背景與提問，讓客戶感到高度量身訂製。\n`
+      ? `\n【本次諮詢背景與客戶特別關心的問題】\n${consultationFocus}\n請務必在「攻守藍圖」、「大限十年戰略」與「行動清單」中，直接結合命盤依據具體回應這個背景與提問，讓客戶感到高度量身訂製。\n`
       : '';
 
-    const prompt = `請依據以下已精密計算完成的個人全息命盤與未來時間軸 JSON 數據，為這位客戶撰寫一份「內容扎實、白話易懂、有命盤依據、有未來策略」的正式交付閱讀版報告。${focusBlock}
-
+    const prompt = `請依據以下已精密計算完成的個人全息命盤與未來時間軸 JSON 數據，為這位客戶撰寫一份「內容扎實、白話易懂、有命盤依據、有未來策略」的正式交付閱讀版報告。
+${scopeDirective}
+${focusBlock}
 請特別注意：
-1. 三系統解碼（threeSystems）：讓客戶清楚知道「紫微斗數看人生舞台與決策劇本」、「子平八字看先天能量底盤與節奏」、「生日塔羅密碼看內在原型與靈魂功課」各自帶來的具體訊息，並用 3 則 crossSystemResonance 說明三個系統共同印證的核心結論。
-2. 認識自己（selfManual）：寫成一份真正能派上用場的「個人使用說明書」（天賦、最佳環境、壓力盲點、成長心法）。
-3. 大限十年戰略（decadalStrategy）：務必結合 futureContext.decadeProgress、currentDecadeTheme、nextDecadeShift 與 nextDecadeTheme，講清楚這十年主線任務、現在走到哪裡、以及換大限前該提前準備什麼。
-4. 今年流年攻守藍圖（yearlyActionPlan）：事業、財運、感情、健康四項皆須講明現象、機會、雷區與可立刻執行的具體做法。
-5. 未來 3~5 年路線圖（multiYearRoadmap）：務必嚴格對應 futureContext.upcomingYears 的真實西元年份與事件，給出分年度的具體策略。
+1. 務必確實依上述【本次運限聚焦】調整各章節的比重與論斷焦點（例如選「本命」聚焦一生格局；選「大限」聚焦這十年賽道與大運；選「流年」聚焦今年攻守；選「流月」聚焦當月 30 天與流月牌；選「流日」聚焦當日氣場與行動）。
+2. 三系統解碼（threeSystems）：讓客戶清楚知道「紫微斗數（含空宮借星）」、「子平八字（含身強弱、喜用神／忌神與原局合沖）」、「生日塔羅密碼（含人格、靈魂、陰影、流年與流月牌）」各自帶來的具體訊息，並用 3 則 crossSystemResonance 說明三個系統共同印證的核心結論。
+3. 認識自己（selfManual）：寫成一份真正能派上用場的「個人使用說明書」（天賦、最佳環境、壓力盲點、成長心法）。
+4. 大限十年戰略（decadalStrategy）：務必結合 futureContext.decadeProgress、currentDecadeTheme、nextDecadeShift 與 nextDecadeTheme，講清楚這十年主線任務、現在走到哪裡、以及換大限前該提前準備什麼。
+5. 當前運限攻守藍圖（yearlyActionPlan）：請依所選運限視角撰寫事業、財運、感情、健康四項的現象、機會、雷區與可立刻執行的具體做法。
+6. 未來 3~5 年路線圖（multiYearRoadmap）：務必嚴格對應 futureContext.upcomingYears 的真實西元年份與事件，給出分年度的具體策略。
 
 全息命盤與未來時間軸 JSON：
 ${JSON.stringify(chartSummary, null, 2)}`;

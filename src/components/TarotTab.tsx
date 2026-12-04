@@ -2,17 +2,20 @@ import React, { useEffect, useState } from 'react';
 import { Calendar, Sparkles } from 'lucide-react';
 import {
   ClientProfile,
+  HolisticChartSummaryPayload,
   HoroscopeScope,
   TarotArcanaInfo,
   TarotChartResult,
 } from '../types/holistic';
 import { getArcanaByNumber } from '../engines/tarotEngine';
 import { TarotTotemSvg } from './TarotTotemSvg';
+import { ChartStudyChat } from './ChartStudyChat';
 
 interface TarotTabProps {
   client: ClientProfile;
   tarot: TarotChartResult;
   activeScope: HoroscopeScope;
+  payload: HolisticChartSummaryPayload;
   onSelectCycleYear: (year: number) => void;
 }
 
@@ -25,6 +28,7 @@ export const TarotTab: React.FC<TarotTabProps> = ({
   client,
   tarot,
   activeScope,
+  payload,
   onSelectCycleYear,
 }) => {
   const [selectedDetail, setSelectedDetail] = useState<SelectedCardDetail>({
@@ -493,6 +497,21 @@ export const TarotTab: React.FC<TarotTabProps> = ({
           ))}
         </div>
       </section>
+
+      {/* Single-System Study & Q&A Assistant (Tarot) */}
+      <ChartStudyChat
+        system="tarot"
+        client={client}
+        activeScope={activeScope}
+        payload={payload}
+        selectedContextLabel={`${selectedDetail.roleLabel.split('（')[0]}：${activeCard.name}`}
+        selectedContextDetail={`目前檢視卡片：${selectedDetail.roleLabel} — No.${activeCard.displayNumber} ${activeCard.name}（${activeCard.englishName}）；所屬家族：${tarot.constellation.name}；今年流年牌：${tarot.currentYearCard.card.name}；本月流月牌：${tarot.currentMonthCard.card.name}（${tarot.currentMonthCard.formula}）。`}
+        quickPrompts={[
+          `請拆解人格牌「${tarot.personalityCard.name}」與靈魂牌「${tarot.soulCard.name}」在這個盤上如何互動？`,
+          `今年流年牌「${tarot.currentYearCard.card.name}」搭配本月流月牌「${tarot.currentMonthCard.card.name}」，該怎麼合起來解？`,
+          `面對目前檢視的「${activeCard.name}」與陰影導師牌，該怎麼引導客戶覺察才不會像在講缺點？`,
+        ]}
+      />
     </div>
   );
 };

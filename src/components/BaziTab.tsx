@@ -7,15 +7,18 @@ import {
   BaziShenShaItem,
   ClientProfile,
   FiveElement,
+  HolisticChartSummaryPayload,
   HoroscopeScope,
 } from '../types/holistic';
 import { SCOPE_LABELS } from '../engines/holisticPayload';
+import { ChartStudyChat } from './ChartStudyChat';
 
 interface BaziTabProps {
   client: ClientProfile;
   bazi: BaziChartResult;
   targetDate: string;
   activeScope: HoroscopeScope;
+  payload: HolisticChartSummaryPayload;
   onSelectScope: (scope: HoroscopeScope) => void;
   onSelectTargetYear: (year: number, nextScope?: HoroscopeScope) => void;
 }
@@ -53,6 +56,7 @@ export const BaziTab: React.FC<BaziTabProps> = ({
   bazi,
   targetDate,
   activeScope,
+  payload,
   onSelectScope,
   onSelectTargetYear,
 }) => {
@@ -839,6 +843,29 @@ export const BaziTab: React.FC<BaziTabProps> = ({
           </div>
         )}
       </section>
+
+      {/* Single-System Study & Q&A Assistant (Bazi) */}
+      <ChartStudyChat
+        system="bazi"
+        client={client}
+        activeScope={activeScope}
+        payload={payload}
+        selectedContextLabel={
+          selectedShenSha
+            ? `${selectedShenSha.pillarLabel}・${selectedShenSha.item.name}`
+            : `日主${bazi.dayMaster.stem}${bazi.dayMaster.element}・${bazi.strengthAnalysis.verdict}`
+        }
+        selectedContextDetail={`日主：${bazi.dayMaster.stem}（${bazi.dayMaster.yinYang}${bazi.dayMaster.element}），身強弱：${bazi.strengthAnalysis.verdict}（生扶 ${bazi.strengthAnalysis.supportScore}%），喜用神：${bazi.strengthAnalysis.favorableElements.join('、')}，忌神：${bazi.strengthAnalysis.unfavorableElements.join('、')}${
+          selectedShenSha
+            ? `；使用者目前點選神煞：${selectedShenSha.pillarLabel}「${selectedShenSha.item.name}」（${selectedShenSha.item.description}）`
+            : ''
+        }。`}
+        quickPrompts={[
+          `請教我怎麼判斷這個八字的「${bazi.strengthAnalysis.verdict}」與喜用神「${bazi.strengthAnalysis.favorableElements.join('、')}」？`,
+          `在「${SCOPE_LABELS[activeScope]}」下，原局的刑沖合害與十神該怎麼結合判讀？`,
+          '這個命盤裡的神煞哪些是關鍵要看重、哪些當輔助參考就好？',
+        ]}
+      />
     </div>
   );
 };

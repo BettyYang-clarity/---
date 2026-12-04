@@ -1,17 +1,20 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ClientProfile,
+  HolisticChartSummaryPayload,
   HoroscopeScope,
   ZiweiChartResult,
   ZiweiPalaceData,
 } from '../types/holistic';
 import { getSanFangSiZhengIndices } from '../engines/ziweiEngine';
 import { SCOPE_LABELS } from '../engines/holisticPayload';
+import { ChartStudyChat } from './ChartStudyChat';
 
 interface ZiweiTabProps {
   client: ClientProfile;
   ziwei: ZiweiChartResult;
   activeScope: HoroscopeScope;
+  payload: HolisticChartSummaryPayload;
   onJumpToDecadalAge?: (startAge: number) => void;
 }
 
@@ -65,6 +68,7 @@ export const ZiweiTab: React.FC<ZiweiTabProps> = ({
   client,
   ziwei,
   activeScope,
+  payload,
   onJumpToDecadalAge,
 }) => {
   // Determine the Ming Palace index of the currently active scope
@@ -670,7 +674,9 @@ export const ZiweiTab: React.FC<ZiweiTabProps> = ({
                           }`
                       )
                       .join('、')
-                  : '空宮'}
+                  : palace.borrowedMajorStars.length > 0
+                    ? `空宮借${palace.borrowedFromPalaceName}：${palace.borrowedMajorStars.map((s) => s.name).join('、')}`
+                    : '空宮'}
               </div>
               {palace.minorStars.length > 0 && (
                 <div className="mt-1 text-[11px] text-[#5C6B66]">
@@ -681,6 +687,26 @@ export const ZiweiTab: React.FC<ZiweiTabProps> = ({
           ))}
         </div>
       </section>
+
+      {/* Single-System Study & Q&A Assistant (Ziwei) */}
+      <ChartStudyChat
+        system="ziwei"
+        client={client}
+        activeScope={activeScope}
+        payload={payload}
+        selectedContextLabel={`${selectedPalace.name}（${selectedPalace.heavenlyStem}${selectedPalace.earthlyBranch}）`}
+        selectedContextDetail={`目前點選宮位：${selectedPalace.name}（${selectedPalace.heavenlyStem}${selectedPalace.earthlyBranch}），主星：${
+          selectedPalace.majorStars.map((s) => s.name).join('、') ||
+          (selectedPalace.borrowedMajorStars.length > 0
+            ? `空宮借${selectedPalace.borrowedFromPalaceName}（${selectedPalace.borrowedMajorStars.map((s) => s.name).join('、')}）`
+            : '空宮')
+        }；對宮：${oppositePalace.name}（${oppositePalace.majorStars.map((s) => s.name).join('、') || '空宮'}）；三合：${triadAPalace.name}、${triadBPalace.name}。`}
+        quickPrompts={[
+          `請用教學角度拆解我目前點選的「${selectedPalace.name}」與它的三方四正怎麼看？`,
+          `在目前「${SCOPE_LABELS[activeScope]}」視角下，四化（祿權科忌）的落點該怎麼串聯論斷？`,
+          '這個紫微盤的命宮、身宮與空宮借星，在實務解盤時權重該怎麼拿捏？',
+        ]}
+      />
     </div>
   );
 };

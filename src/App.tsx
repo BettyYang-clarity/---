@@ -1014,6 +1014,7 @@ export default function App() {
                     client={activeClient}
                     ziwei={charts.ziwei}
                     activeScope={activeScope}
+                    payload={charts.payload}
                     onJumpToDecadalAge={handleJumpToDecadalAge}
                   />
                 )}
@@ -1023,6 +1024,7 @@ export default function App() {
                     bazi={charts.bazi}
                     targetDate={targetDate}
                     activeScope={activeScope}
+                    payload={charts.payload}
                     onSelectScope={setActiveScope}
                     onSelectTargetYear={handleSelectTargetYear}
                   />
@@ -1032,6 +1034,7 @@ export default function App() {
                     client={activeClient}
                     tarot={charts.tarot}
                     activeScope={activeScope}
+                    payload={charts.payload}
                     onSelectCycleYear={handleSelectTarotCycleYear}
                   />
                 )}
