@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Calendar,
+  ChevronLeft,
+  ChevronRight,
   Cloud,
   CloudUpload,
   Loader2,
@@ -847,29 +849,263 @@ export default function App() {
 
         {/* Full-Width Main Viewport */}
         <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
-          {/* Shared Horoscope Timeline Bar */}
+          {/* Shared Horoscope Timeline Bar (Adaptive Scope-Aware Picker) */}
           <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-[#DDD6C7] bg-[#FAF8F3]/95 px-4 py-2.5 lg:px-6">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <label className="inline-flex items-center gap-1.5 text-xs font-medium text-[#4A5853] whitespace-nowrap">
-                <Calendar className="h-3.5 w-3.5 text-[#8C6830]" />
-                <span>目標查詢日期</span>
-              </label>
-              <input
-                type="date"
-                value={targetDate}
-                onChange={(e) => {
-                  if (e.target.value) setTargetDate(e.target.value);
-                }}
-                className="rounded border border-[#D4CCB9] bg-white px-2.5 py-1 font-mono text-xs text-[#152924] tabular-nums focus:border-[#2B5B4C] focus:outline-none"
-              />
-              <button
-                type="button"
-                onClick={() => setTargetDate(getTodayYMD())}
-                className="text-xs text-[#2B5B4C] underline-offset-4 hover:underline whitespace-nowrap shrink-0"
-              >
-                回到今日
-              </button>
-            </div>
+            {(() => {
+              const [tYear, tMonth] = targetDate.split('-').map(Number);
+              const todayYMD = getTodayYMD();
+              const todayYear = Number(todayYMD.slice(0, 4));
+              const birthYear = activeClient
+                ? Number(activeClient.birthDate.slice(0, 4))
+                : 1960;
+              const startYr = Math.max(1930, Math.min(birthYear, todayYear - 15));
+              const endYr = Math.max(todayYear + 25, birthYear + 85);
+              const yearOptions: number[] = [];
+              for (let y = startYr; y <= endYr; y += 1) yearOptions.push(y);
+
+              const setSafeYear = (y: number) => {
+                if (y === todayYear) {
+                  setTargetDate(todayYMD);
+                } else {
+                  setTargetDate(`${y}-06-15`);
+                }
+              };
+
+              const setSafeYearMonth = (y: number, m: number) => {
+                const mm = String(m).padStart(2, '0');
+                setTargetDate(`${y}-${mm}-15`);
+              };
+
+              const stepMonth = (delta: number) => {
+                const d = new Date(tYear, tMonth - 1 + delta, 15);
+                setSafeYearMonth(d.getFullYear(), d.getMonth() + 1);
+              };
+
+              if (activeScope === 'origin') {
+                return (
+                  <div className="flex flex-wrap items-center gap-2.5 text-xs text-[#4A5853]">
+                    <span className="inline-flex items-center gap-1.5 font-medium">
+                      <Calendar className="h-3.5 w-3.5 text-[#8C6830]" />
+                      本命先天原局（不限特定流年日期）
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTargetDate(todayYMD);
+                        setActiveScope('yearly');
+                      }}
+                      className="text-xs text-[#2B5B4C] underline-offset-4 hover:underline whitespace-nowrap shrink-0"
+                    >
+                      切換看今年流年
+                    </button>
+                  </div>
+                );
+              }
+
+              if (activeScope === 'decadal' && charts?.bazi.decadeFortunes.length) {
+                const decades = charts.bazi.decadeFortunes;
+                const activeDecIdx = decades.findIndex(
+                  (d) => tYear >= d.startYear && tYear <= d.endYear
+                );
+                const selectedIdx = activeDecIdx >= 0 ? activeDecIdx : 0;
+
+                return (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#4A5853] whitespace-nowrap">
+                      <Calendar className="h-3.5 w-3.5 text-[#8C6830]" />
+                      <span>大限・大運區間</span>
+                    </span>
+                    <div className="inline-flex items-center gap-1">
+                      <button
+                        type="button"
+                        disabled={selectedIdx <= 0}
+                        onClick={() => {
+                          const prev = decades[selectedIdx - 1];
+                          if (prev) setSafeYear(prev.startYear + 1);
+                        }}
+                        aria-label="上一個大限"
+                        className="inline-flex h-7 w-7 items-center justify-center rounded border border-[#D4CCB9] bg-white text-[#354540] hover:bg-[#EFEAE0] disabled:opacity-40"
+                      >
+                        <ChevronLeft className="h-3.5 w-3.5" />
+                      </button>
+                      <select
+                        aria-label="選擇大限區間"
+                        value={selectedIdx}
+                        onChange={(e) => {
+                          const dec = decades[Number(e.target.value)];
+                          if (dec) setSafeYear(dec.startYear + 1);
+                        }}
+                        className="rounded border border-[#D4CCB9] bg-white px-2.5 py-1 font-mono text-xs text-[#152924] focus:border-[#2B5B4C] focus:outline-none"
+                      >
+                        {decades.map((d, idx) => (
+                          <option key={d.index} value={idx}>
+                            {d.startAge}–{d.endAge}歲（{d.startYear}–{d.endYear} · {d.ganZhi} {d.tenStar}）
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        disabled={selectedIdx >= decades.length - 1}
+                        onClick={() => {
+                          const next = decades[selectedIdx + 1];
+                          if (next) setSafeYear(next.startYear + 1);
+                        }}
+                        aria-label="下一個大限"
+                        className="inline-flex h-7 w-7 items-center justify-center rounded border border-[#D4CCB9] bg-white text-[#354540] hover:bg-[#EFEAE0] disabled:opacity-40"
+                      >
+                        <ChevronRight className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setTargetDate(todayYMD)}
+                      className="text-xs text-[#2B5B4C] underline-offset-4 hover:underline whitespace-nowrap shrink-0"
+                    >
+                      回到當前大限
+                    </button>
+                  </div>
+                );
+              }
+
+              if (activeScope === 'yearly') {
+                return (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#4A5853] whitespace-nowrap">
+                      <Calendar className="h-3.5 w-3.5 text-[#8C6830]" />
+                      <span>流年年份</span>
+                    </span>
+                    <div className="inline-flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setSafeYear(Math.max(startYr, tYear - 1))}
+                        aria-label="上一年"
+                        className="inline-flex h-7 w-7 items-center justify-center rounded border border-[#D4CCB9] bg-white text-[#354540] hover:bg-[#EFEAE0]"
+                      >
+                        <ChevronLeft className="h-3.5 w-3.5" />
+                      </button>
+                      <select
+                        aria-label="選擇流年年份"
+                        value={tYear}
+                        onChange={(e) => setSafeYear(Number(e.target.value))}
+                        className="rounded border border-[#D4CCB9] bg-white px-2.5 py-1 font-mono text-xs font-semibold text-[#152924] tabular-nums focus:border-[#2B5B4C] focus:outline-none"
+                      >
+                        {yearOptions.map((y) => (
+                          <option key={y} value={y}>
+                            {y} 年{y === todayYear ? '（今年）' : ''}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => setSafeYear(Math.min(endYr, tYear + 1))}
+                        aria-label="下一年"
+                        className="inline-flex h-7 w-7 items-center justify-center rounded border border-[#D4CCB9] bg-white text-[#354540] hover:bg-[#EFEAE0]"
+                      >
+                        <ChevronRight className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setTargetDate(todayYMD)}
+                      className="text-xs text-[#2B5B4C] underline-offset-4 hover:underline whitespace-nowrap shrink-0"
+                    >
+                      回到今年
+                    </button>
+                    <span className="hidden text-[11px] text-[#7A8782] xl:inline">
+                      （自動避開立春／農曆年交界）
+                    </span>
+                  </div>
+                );
+              }
+
+              if (activeScope === 'monthly') {
+                return (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#4A5853] whitespace-nowrap">
+                      <Calendar className="h-3.5 w-3.5 text-[#8C6830]" />
+                      <span>流月年月</span>
+                    </span>
+                    <div className="inline-flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => stepMonth(-1)}
+                        aria-label="上一個月"
+                        className="inline-flex h-7 w-7 items-center justify-center rounded border border-[#D4CCB9] bg-white text-[#354540] hover:bg-[#EFEAE0]"
+                      >
+                        <ChevronLeft className="h-3.5 w-3.5" />
+                      </button>
+                      <select
+                        aria-label="選擇流月年份"
+                        value={tYear}
+                        onChange={(e) => setSafeYearMonth(Number(e.target.value), tMonth)}
+                        className="rounded border border-[#D4CCB9] bg-white px-2 py-1 font-mono text-xs font-semibold text-[#152924] tabular-nums focus:border-[#2B5B4C] focus:outline-none"
+                      >
+                        {yearOptions.map((y) => (
+                          <option key={y} value={y}>
+                            {y} 年
+                          </option>
+                        ))}
+                      </select>
+                      <select
+                        aria-label="選擇流月月份"
+                        value={tMonth}
+                        onChange={(e) => setSafeYearMonth(tYear, Number(e.target.value))}
+                        className="rounded border border-[#D4CCB9] bg-white px-2 py-1 font-mono text-xs font-semibold text-[#152924] tabular-nums focus:border-[#2B5B4C] focus:outline-none"
+                      >
+                        {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((m) => (
+                          <option key={m} value={m}>
+                            {m} 月
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => stepMonth(1)}
+                        aria-label="下一個月"
+                        className="inline-flex h-7 w-7 items-center justify-center rounded border border-[#D4CCB9] bg-white text-[#354540] hover:bg-[#EFEAE0]"
+                      >
+                        <ChevronRight className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setTargetDate(todayYMD)}
+                      className="text-xs text-[#2B5B4C] underline-offset-4 hover:underline whitespace-nowrap shrink-0"
+                    >
+                      回到本月
+                    </button>
+                    <span className="hidden text-[11px] text-[#7A8782] xl:inline">
+                      （自動取月中避開節氣交節）
+                    </span>
+                  </div>
+                );
+              }
+
+              // daily (full date picker)
+              return (
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <label className="inline-flex items-center gap-1.5 text-xs font-medium text-[#4A5853] whitespace-nowrap">
+                    <Calendar className="h-3.5 w-3.5 text-[#8C6830]" />
+                    <span>流日查詢日期</span>
+                  </label>
+                  <input
+                    type="date"
+                    value={targetDate}
+                    onChange={(e) => {
+                      if (e.target.value) setTargetDate(e.target.value);
+                    }}
+                    className="rounded border border-[#D4CCB9] bg-white px-2.5 py-1 font-mono text-xs text-[#152924] tabular-nums focus:border-[#2B5B4C] focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setTargetDate(todayYMD)}
+                    className="text-xs text-[#2B5B4C] underline-offset-4 hover:underline whitespace-nowrap shrink-0"
+                  >
+                    回到今日
+                  </button>
+                </div>
+              );
+            })()}
 
             {/* Scope Segmented Control */}
             <div
