@@ -659,7 +659,7 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
                       </span>
                       <span>
                         {isHandout
-                          ? '個人檔案與當前人生階段四核心摘要'
+                          ? '個人檔案、卷首寄語與一頁速查卡（含全年 12 個月攻守月曆）'
                           : '命主基本資料與三體系核心座標速覽'}
                       </span>
                     </li>

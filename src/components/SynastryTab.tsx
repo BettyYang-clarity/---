@@ -3,6 +3,7 @@ import {
   ArrowLeftRight,
   Check,
   Copy,
+  FileDown,
   Loader2,
   Plus,
   RefreshCw,
@@ -88,6 +89,7 @@ export const SynastryTab: React.FC<SynastryTabProps> = ({
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
   const [copiedSummary, setCopiedSummary] = useState(false);
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
 
   // When user clicks a different client in the left sidebar, sync Client A cleanly
   useEffect(() => {
@@ -209,43 +211,47 @@ export const SynastryTab: React.FC<SynastryTabProps> = ({
     setClientBId(nextId);
   };
 
+  const buildSynastryPayload = () => {
+    if (!synastry) return null;
+    return {
+      relationType: synastry.relationType,
+      relationLabel: SYNASTRY_RELATION_LABELS[synastry.relationType],
+      targetDate: synastry.targetDate,
+      clientA: {
+        name: synastry.clientA.name,
+        gender: synastry.clientA.gender,
+        birthDate: synastry.clientA.birthDate,
+        birthTime: synastry.clientA.birthTime,
+      },
+      clientB: {
+        name: synastry.clientB.name,
+        gender: synastry.clientB.gender,
+        birthDate: synastry.clientB.birthDate,
+        birthTime: synastry.clientB.birthTime,
+      },
+      bazi: synastry.bazi,
+      ziwei: synastry.ziwei,
+      tarot: {
+        compositeCard: `${synastry.tarot.compositeCard.displayNumber} ${synastry.tarot.compositeCard.name}`,
+        compositeEssence: synastry.tarot.compositeCard.essence,
+        compositeRootCard: synastry.tarot.compositeRootCard
+          ? `${synastry.tarot.compositeRootCard.displayNumber} ${synastry.tarot.compositeRootCard.name}`
+          : null,
+        sameConstellation: synastry.tarot.sameConstellation,
+        constellationSummary: synastry.tarot.constellationSummary,
+        mirrorHits: synastry.tarot.mirrorHits,
+        yearCycleSync: synastry.tarot.yearCycleSync,
+      },
+    };
+  };
+
   const handleRequestAiReading = async () => {
     if (!synastry || aiLoading) return;
     setAiLoading(true);
     setAiError(null);
 
     try {
-      const synastryPayload = {
-        relationType: synastry.relationType,
-        relationLabel: SYNASTRY_RELATION_LABELS[synastry.relationType],
-        targetDate: synastry.targetDate,
-        clientA: {
-          name: synastry.clientA.name,
-          gender: synastry.clientA.gender,
-          birthDate: synastry.clientA.birthDate,
-          birthTime: synastry.clientA.birthTime,
-        },
-        clientB: {
-          name: synastry.clientB.name,
-          gender: synastry.clientB.gender,
-          birthDate: synastry.clientB.birthDate,
-          birthTime: synastry.clientB.birthTime,
-        },
-        bazi: synastry.bazi,
-        ziwei: synastry.ziwei,
-        tarot: {
-          compositeCard: `${synastry.tarot.compositeCard.displayNumber} ${synastry.tarot.compositeCard.name}`,
-          compositeEssence: synastry.tarot.compositeCard.essence,
-          compositeRootCard: synastry.tarot.compositeRootCard
-            ? `${synastry.tarot.compositeRootCard.displayNumber} ${synastry.tarot.compositeRootCard.name}`
-            : null,
-          sameConstellation: synastry.tarot.sameConstellation,
-          constellationSummary: synastry.tarot.constellationSummary,
-          mirrorHits: synastry.tarot.mirrorHits,
-          yearCycleSync: synastry.tarot.yearCycleSync,
-        },
-      };
-
+      const synastryPayload = buildSynastryPayload();
       const res = await fetch('/api/reading/synastry', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -319,6 +325,51 @@ export const SynastryTab: React.FC<SynastryTabProps> = ({
   };
 
   // Empty state when fewer than 2 clients exist in DB
+  const handleExportSynastryPdf = async () => {
+    if (!synastry || isExportingPdf) return;
+    setIsExportingPdf(true);
+    try {
+      let analysisForPdf = aiAnalysis;
+      if (!analysisForPdf) {
+        try {
+          const synastryPayload = buildSynastryPayload();
+          const res = await fetch('/api/reading/synastry', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ synastryPayload }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && data.analysis) {
+            analysisForPdf = data.analysis as AISynastryAnalysis;
+            setAiAnalysis(analysisForPdf);
+          }
+        } catch {
+          // Proceed gracefully with deterministic 3-system synastry PDF
+        }
+      }
+
+      let savedBrand = '';
+      try {
+        savedBrand = window.localStorage.getItem('holistic_pdf_brand_name_v1') ?? '';
+      } catch {
+        // ignore
+      }
+
+      const { exportSynastryPdfReport } = await import(
+        '../services/synastryPdfGenerator'
+      );
+      await exportSynastryPdfReport({
+        synastry,
+        aiAnalysis: analysisForPdf,
+        brandName: savedBrand || undefined,
+      });
+    } catch (err) {
+      console.error('Synastry PDF export error:', err);
+    } finally {
+      setIsExportingPdf(false);
+    }
+  };
+
   if (clients.length < 2) {
     return (
       <div className="mx-auto mt-12 max-w-lg rounded-lg border border-[#DDD6C7] bg-white p-8 text-center">
@@ -381,6 +432,19 @@ export const SynastryTab: React.FC<SynastryTabProps> = ({
                   複製合盤摘要
                 </>
               )}
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleExportSynastryPdf()}
+              disabled={!synastry || isExportingPdf}
+              className="inline-flex items-center gap-1.5 rounded-md bg-[#152924] px-3 py-1.5 text-xs font-medium text-[#FAF8F3] transition-colors hover:bg-[#23433B] disabled:opacity-50 whitespace-nowrap shrink-0"
+            >
+              {isExportingPdf ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <FileDown className="h-3.5 w-3.5" />
+              )}
+              {isExportingPdf ? '生成合盤 PDF 中…' : '匯出合盤 PDF'}
             </button>
           </div>
         </div>

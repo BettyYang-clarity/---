@@ -3357,6 +3357,293 @@ function renderClientRoadmapAndChecklistSection(
 }
 
 /**
+ * Handout Edition: One-Page Life Cheat Sheet + Full 12-Month Action Calendar.
+ * Gives clients an instant scannable reference for their 3 systems and which months to push vs. hold back.
+ */
+function renderHandoutCheatSheetAndCalendar(
+  doc: EditorialCanvasDoc,
+  input: HolisticPdfExportInput
+) {
+  const { client, ziwei, bazi, tarot, targetDate } = input;
+  const year = targetDate.slice(0, 4);
+  const guidance = calculateLifeGuidance(client, ziwei, bazi, tarot, targetDate);
+  const flow = calculateEmotionalFlow(client, targetDate);
+
+  doc.drawSectionHeader(
+    `一頁人生速查卡與 ${year} 全年攻守月曆`,
+    '方便隨時翻閱的核心定位總表，一眼掌握今年 12 個月該主動推進或低調蓄能的節奏'
+  );
+
+  // Part A: 3-Column Core Identity Strip
+  const ming = ziwei.palaces[ziwei.mingPalaceIndex];
+  const body = ziwei.palaces[ziwei.bodyPalaceIndex];
+  const mingText =
+    ming.majorStars.map((s) => s.name).join('・') ||
+    (ming.borrowedMajorStars.length > 0
+      ? `借${ming.borrowedFromPalaceName}：${ming.borrowedMajorStars.map((s) => s.name).join('・')}`
+      : '空宮');
+
+  const gap3 = 16;
+  const col3W = (CONTENT_W - gap3 * 2) / 3;
+  const inner3W = col3W - 32;
+  const cHeadFont = `700 17.5px ${FONT_SERIF}`;
+  const cSubFont = `400 15px ${FONT_SANS}`;
+
+  const sysCols = [
+    {
+      kicker: '紫微｜人生舞台',
+      accent: COLORS.inkGreen,
+      main: mingText,
+      lines: [
+        `身宮落「${body.name}」 · ${ziwei.fiveElementsClass}`,
+        `今年重心：${ziwei.palaces[ziwei.activeYearlyInfo.index].name}`,
+      ],
+    },
+    {
+      kicker: '八字｜能量底盤',
+      accent: COLORS.pine,
+      main: `${bazi.dayMaster.stem}（${bazi.dayMaster.yinYang}${bazi.dayMaster.element}）· ${bazi.strengthAnalysis.verdict}`,
+      lines: [
+        `喜用五行：${bazi.strengthAnalysis.favorableElements.join('、')}`,
+        `留意忌神：${bazi.strengthAnalysis.unfavorableElements.join('、')}`,
+      ],
+    },
+    {
+      kicker: '塔羅｜內在原型',
+      accent: COLORS.gold,
+      main: `${tarot.personalityCard.name} / ${tarot.soulCard.name}`,
+      lines: [
+        `今年流年牌：${tarot.currentYearCard.card.name}`,
+        `本月流月牌：${tarot.currentMonthCard.card.name}`,
+      ],
+    },
+  ].map((col) => {
+    const mainWrapped = doc.wrapText(col.main, inner3W, cHeadFont).slice(0, 2);
+    const subWrapped = col.lines.flatMap((l) =>
+      doc.wrapText(l, inner3W, cSubFont).slice(0, 2)
+    );
+    const h = 18 + 24 + mainWrapped.length * 26 + 8 + subWrapped.length * 22 + 16;
+    return { ...col, mainWrapped, subWrapped, h };
+  });
+
+  const strip3H = Math.max(...sysCols.map((c) => c.h), 132);
+  doc.ensureSpace(strip3H + 18);
+
+  sysCols.forEach((col, i) => {
+    const x = MARGIN_X + i * (col3W + gap3);
+    doc.drawCardBox(x, doc.y, col3W, strip3H, COLORS.white, COLORS.hairline);
+    const ctx = doc.ctx;
+    doc.resetTextState();
+
+    // Top accent bar
+    ctx.fillStyle = col.accent;
+    ctx.fillRect(x, doc.y, col3W, 5);
+
+    let y = doc.y + 18;
+    ctx.font = `600 14.5px ${FONT_SANS}`;
+    ctx.fillStyle = col.accent;
+    ctx.fillText(col.kicker, x + 16, y);
+    y += 24;
+
+    ctx.font = cHeadFont;
+    ctx.fillStyle = COLORS.inkGreen;
+    col.mainWrapped.forEach((l) => {
+      ctx.fillText(l, x + 16, y);
+      y += 26;
+    });
+    y += 8;
+
+    ctx.font = cSubFont;
+    ctx.fillStyle = COLORS.textBody;
+    col.subWrapped.forEach((l) => {
+      ctx.fillText(l, x + 16, y);
+      y += 22;
+    });
+  });
+
+  doc.y += strip3H + 16;
+
+  // Part B: 3-Line Yearly Attack / Hold / Stop-Loss Cheat Bar
+  const quickRows = [
+    {
+      label: '順風入口',
+      color: COLORS.green,
+      text: guidance.tailwinds[0]
+        ? `【${guidance.tailwinds[0].domainLabel}】${guidance.tailwinds[0].headline}`
+        : '穩步累積實力，先做好核心基本功與口碑。',
+    },
+    {
+      label: '今年主戰場',
+      color: COLORS.gold,
+      text: guidance.arenas[0]
+        ? `【${guidance.arenas[0].domainLabel}】${guidance.arenas[0].headline}`
+        : `聚焦十年主線「${guidance.stagePosition.currentStage.plainTheme}」。`,
+    },
+    {
+      label: '止損紅線',
+      color: COLORS.vermilion,
+      text: guidance.stoplosses[0]
+        ? `【${guidance.stoplosses[0].domainLabel}】${guidance.stoplosses[0].headline}`
+        : '維持紀律與界線，避免情緒化衝動決策。',
+    },
+  ];
+
+  const qFont = `400 16px ${FONT_SANS}`;
+  const wrappedQuick = quickRows.map((r) => ({
+    ...r,
+    lines: doc.wrapText(`${r.label}：${r.text}`, CONTENT_W - 44, qFont),
+  }));
+  const qBoxH =
+    18 + wrappedQuick.reduce((sum, r) => sum + r.lines.length * 24 + 8, 0) + 10;
+  doc.ensureSpace(qBoxH + 18);
+  doc.drawCardBox(MARGIN_X, doc.y, CONTENT_W, qBoxH, COLORS.surfaceSoft, COLORS.hairline);
+  {
+    const ctx = doc.ctx;
+    doc.resetTextState();
+    let qy = doc.y + 18;
+    ctx.font = qFont;
+    wrappedQuick.forEach((r) => {
+      r.lines.forEach((l, idx) => {
+        ctx.fillStyle = idx === 0 ? r.color : COLORS.textBody;
+        ctx.fillText(l, MARGIN_X + 22, qy);
+        qy += 24;
+      });
+      qy += 8;
+    });
+  }
+  doc.y += qBoxH + 20;
+
+  // Part C: 12-Month Action Calendar Grid (4 cols x 3 rows)
+  const calTitleH = 38;
+  doc.ensureSpace(calTitleH + 180);
+  {
+    const ctx = doc.ctx;
+    doc.resetTextState();
+    ctx.font = `700 19.5px ${FONT_SERIF}`;
+    ctx.fillStyle = COLORS.inkGreen;
+    ctx.fillText(`${year} 全年 12 個月攻守月曆表`, MARGIN_X, doc.y + 2);
+
+    const legend = '■ 綠燈：順勢推進    ■ 黃燈：穩健節奏    ■ 紅燈：保守避險／防內耗';
+    ctx.font = `500 14.5px ${FONT_SANS}`;
+    ctx.fillStyle = COLORS.textMuted;
+    const lw = ctx.measureText(legend).width;
+    ctx.fillText(legend, MARGIN_X + CONTENT_W - lw, doc.y + 6);
+  }
+  doc.y += calTitleH;
+
+  const cols = 4;
+  const cellGap = 14;
+  const cellW = (CONTENT_W - cellGap * (cols - 1)) / cols;
+  const cellInnerW = cellW - 24;
+  const tipFont = `400 13.5px ${FONT_SANS}`;
+
+  const preparedMonths = flow.points.map((pt) => {
+    let light: 'green' | 'yellow' | 'red' = 'yellow';
+    let badge = '穩健調整';
+    let accent = COLORS.yellow;
+    let tint = '#FCF9F0';
+
+    if (
+      pt.resonanceKind === 'outer_high_inner_low' ||
+      pt.fortuneScore <= 46 ||
+      pt.emotionalScore <= -18
+    ) {
+      light = 'red';
+      badge =
+        pt.resonanceKind === 'outer_high_inner_low' ? '防外順內耗' : '低調避險';
+      accent = COLORS.red;
+      tint = '#FDF6F5';
+    } else if (pt.fortuneScore >= 62 && pt.emotionalScore >= -6) {
+      light = 'green';
+      badge = '順勢推進';
+      accent = COLORS.green;
+      tint = '#F4FAF7';
+    }
+
+    const tipLines = doc.wrapText(pt.selfCareTip, cellInnerW, tipFont).slice(0, 3);
+    const h = 14 + 26 + 22 + 22 + 8 + tipLines.length * 19 + 14;
+    return { pt, light, badge, accent, tint, tipLines, h };
+  });
+
+  for (let row = 0; row < 3; row++) {
+    const rowItems = preparedMonths.slice(row * cols, row * cols + cols);
+    if (rowItems.length === 0) break;
+    const rowH = Math.max(...rowItems.map((it) => it.h), 152);
+    doc.ensureSpace(rowH + 14);
+
+    rowItems.forEach((item, colIdx) => {
+      const cx = MARGIN_X + colIdx * (cellW + cellGap);
+      const cy = doc.y;
+      const borderColor = item.pt.isTargetMonth ? COLORS.inkGreen : COLORS.hairline;
+      doc.drawCardBox(cx, cy, cellW, rowH, COLORS.white, borderColor);
+
+      const ctx = doc.ctx;
+      doc.resetTextState();
+
+      // Header strip inside cell
+      ctx.fillStyle = item.tint;
+      ctx.fillRect(cx + 1, cy + 1, cellW - 2, 34);
+      ctx.strokeStyle = COLORS.hairlineSoft;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy + 35);
+      ctx.lineTo(cx + cellW, cy + 35);
+      ctx.stroke();
+
+      ctx.font = `700 16.5px ${FONT_SERIF}`;
+      ctx.fillStyle = COLORS.inkGreen;
+      const monthTitle = item.pt.isTargetMonth
+        ? `${item.pt.monthLabel}★`
+        : item.pt.monthLabel;
+      ctx.fillText(monthTitle, cx + 12, cy + 8);
+
+      ctx.font = `600 13.5px ${FONT_SANS}`;
+      ctx.fillStyle = item.accent;
+      const bw = ctx.measureText(item.badge).width;
+      ctx.fillText(item.badge, cx + cellW - 12 - bw, cy + 10);
+
+      let my = cy + 44;
+      ctx.font = `500 13.5px ${FONT_MONO}`;
+      ctx.fillStyle = COLORS.textMuted;
+      ctx.fillText(
+        doc.fitText(
+          `${item.pt.baziMonthGanZhi}・${item.pt.baziMonthTenStar}`,
+          cellInnerW,
+          `500 13.5px ${FONT_MONO}`
+        ),
+        cx + 12,
+        my
+      );
+      my += 21;
+
+      ctx.font = `400 13px ${FONT_SANS}`;
+      ctx.fillStyle = COLORS.pine;
+      ctx.fillText(
+        doc.fitText(
+          `外運 ${item.pt.fortuneScore} · 心流 ${item.pt.emotionalScore >= 0 ? '+' : ''}${item.pt.emotionalScore}`,
+          cellInnerW,
+          `400 13px ${FONT_SANS}`
+        ),
+        cx + 12,
+        my
+      );
+      my += 24;
+
+      ctx.font = tipFont;
+      ctx.fillStyle = COLORS.textBody;
+      item.tipLines.forEach((l) => {
+        ctx.fillText(l, cx + 12, my);
+        my += 19;
+      });
+    });
+
+    doc.y += rowH + 14;
+  }
+
+  doc.y += 10;
+}
+
+/**
  * Generate and download a customizable, high-DPI multi-page Traditional Chinese PDF report using jsPDF.
  */
 export async function exportHolisticPdfReport(
@@ -3396,7 +3683,9 @@ export async function exportHolisticPdfReport(
   }
 
   if (edition === 'handout') {
-    // Handout Edition: Narrative story flow from Self-Understanding -> Decadal & Yearly Strategy -> Future Timeline -> Emotional Rhythm & Checklist
+    // Handout Edition: Start with 1-Page Cheat Sheet + 12-Month Action Calendar, then full narrative flow
+    renderHandoutCheatSheetAndCalendar(editorialDoc, input);
+
     if (sections.aiSummary) {
       if (input.clientDeepReport) {
         renderClientThreeSystemsAndSelfSection(editorialDoc, input.clientDeepReport);
