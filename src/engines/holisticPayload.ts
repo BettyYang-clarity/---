@@ -113,6 +113,9 @@ export function buildHolisticPayload(
       solarBirthDate: client.birthDate,
       birthTime: client.birthTime,
       lunarBirthDate: ziwei.lunarDate,
+      ...(client.notes?.trim()
+        ? { realWorldNotes: client.notes.trim().slice(0, 2500) }
+        : {}),
     },
     targetContext: {
       targetDate,

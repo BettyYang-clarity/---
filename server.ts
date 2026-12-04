@@ -953,6 +953,22 @@ function buildScopeDirective(chartSummary: Record<string, unknown>): string {
   }
 }
 
+function buildClientNotesDirective(
+  chartSummary: Record<string, unknown>,
+  forClientPdf = false
+): string {
+  const clientObj = (chartSummary?.client ?? {}) as { realWorldNotes?: string };
+  const notes =
+    typeof clientObj.realWorldNotes === 'string'
+      ? clientObj.realWorldNotes.trim()
+      : '';
+  if (!notes) return '';
+  if (forClientPdf) {
+    return `\n【命主真實人生現況、本人回饋與觀察紀錄（請自然融入分析與策略，不要生硬照抄內部標籤格式）】\n${notes}\n請務必將上述真實背景與命盤訊號交叉對照，讓建議切中對方此刻真正關心的處境。\n`;
+  }
+  return `\n【諮詢師紀錄的命主現實處境、本人回饋與驗證觀察】\n${notes}\n請務必結合上述真實回饋與命盤數據交叉印證（例如：解釋為什麼命盤會對應到對方的實際感受或事件），讓解讀更貼近這個真實的人。\n`;
+}
+
 app.post('/api/reading/summary', async (req, res) => {
   const chartSummary = req.body?.chartSummary;
   if (!chartSummary || typeof chartSummary !== 'object' || !chartSummary.ziwei || !chartSummary.bazi || !chartSummary.tarot) {
@@ -977,17 +993,21 @@ app.post('/api/reading/summary', async (req, res) => {
 
   try {
     const scopeDirective = buildScopeDirective(chartSummary);
+    const notesDirective = buildClientNotesDirective(
+      chartSummary,
+      operationMode === 'client'
+    );
     const prompt =
       operationMode === 'client'
         ? `請依據以下已運算完成的個人全息命盤 JSON 數據，產出 4 張【清晰直白、客觀務實】的個人運勢與策略重點卡片（對象為命主本人，請用「你」稱呼，不堆砌生硬命理術語，也不要寫空泛雞湯，直接講明核心特質、當前運限攻守重點、現實盲點與可執行行動）：
-${scopeDirective}
+${scopeDirective}${notesDirective}
 - 「當前流年運勢與心理課題」的 indicators 必須嚴格包含 事業、財運、感情、健康 四項，每項用俐落白話點出在所選運限下的局勢與具體策略。
 - 語氣保持專業顧問的客觀與直接，有重點、有取捨、好執行。
 
 底層運算參考 JSON（請轉譯為直白策略分析，不要照抄術語）：
 ${JSON.stringify(chartSummary, null, 2)}`
         : `請依據以下前端精密排盤系統已計算完成的「全息人生地圖 JSON 數據」，產出 Stage 1 四張精要解盤卡片。
-${scopeDirective}
+${scopeDirective}${notesDirective}
 請特別注意：
 - 「紫微」部分已套用勸學齋庚干四化（太陽祿、武曲權、太陰科、天同忌），空宮已自動借對宮主星，請直接使用 JSON 中的星曜與四化表。
 - 「八字」部分已包含身強弱、喜用神／忌神、原局刑沖合害、十神、藏干、星運長生與古典神煞，請優先結合喜用神與重點神煞論斷。
@@ -1093,6 +1113,10 @@ app.post('/api/reading/chat', async (req, res) => {
 
   try {
     const scopeDirective = buildScopeDirective(chartSummary);
+    const notesDirective = buildClientNotesDirective(
+      chartSummary,
+      operationMode === 'client'
+    );
     const historyTranscript =
       sanitizedHistory.length > 0
         ? `\n\n【先前諮詢對話紀錄】\n${sanitizedHistory
@@ -1149,7 +1173,7 @@ app.post('/api/reading/chat', async (req, res) => {
 
       fullPrompt = `【單系統聚焦：${meta.name}】
 ${meta.methodHint}
-${scopeDirective}
+${scopeDirective}${notesDirective}
 ${selectedElementContext ? `\n【使用者目前在畫面上點選檢視的焦點】\n${selectedElementContext}\n` : ''}
 ${styleInstruction}
 
@@ -1166,7 +1190,7 @@ ${question}
       fullPrompt =
         operationMode === 'client'
           ? `【底層命盤參考數據（請完全據此推論，但以清晰白話轉譯，避免艱澀術語）】
-${scopeDirective}
+${scopeDirective}${notesDirective}
 ${JSON.stringify(chartSummary, null, 2)}
 ${historyTranscript}
 
@@ -1175,7 +1199,7 @@ ${question}
 
 請直接以第二人稱「你」清晰、客觀地回覆（可用小標題與重點條列，約 220~450 字）。不要堆砌難懂的命理術語，也不要過度安撫煽情，直接指出核心局勢、機會與風險盲點，最後給出 1~2 個務實可落地的行動建議。`
           : `【命主全息命盤結構化數據（唯一事實來源，請勿重算）】
-${scopeDirective}
+${scopeDirective}${notesDirective}
 ${JSON.stringify(chartSummary, null, 2)}
 ${historyTranscript}
 
@@ -1368,12 +1392,13 @@ app.post('/api/reading/client-report', async (req, res) => {
 
   try {
     const scopeDirective = buildScopeDirective(chartSummary);
+    const notesDirective = buildClientNotesDirective(chartSummary, true);
     const focusBlock = consultationFocus
       ? `\n【本次諮詢背景與客戶特別關心的問題】\n${consultationFocus}\n請務必在「攻守藍圖」、「大限十年戰略」與「行動清單」中，直接結合命盤依據具體回應這個背景與提問，讓客戶感到高度量身訂製。\n`
       : '';
 
     const prompt = `請依據以下已精密計算完成的個人全息命盤與未來時間軸 JSON 數據，為這位客戶撰寫一份「內容扎實、白話易懂、有命盤依據、有未來策略」的正式交付閱讀版報告。
-${scopeDirective}
+${scopeDirective}${notesDirective}
 ${focusBlock}
 請特別注意：
 1. 務必確實依上述【本次運限聚焦】調整各章節的比重與論斷焦點（例如選「本命」聚焦一生格局；選「大限」聚焦這十年賽道與大運；選「流年」聚焦今年攻守；選「流月」聚焦當月 30 天與流月牌；選「流日」聚焦當日氣場與行動）。

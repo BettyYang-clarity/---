@@ -1,5 +1,13 @@
-import React, { useEffect, useState } from 'react';
-import { ArrowUpRight, Check, Loader2, Printer } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  ArrowUpRight,
+  Check,
+  Loader2,
+  MessageSquarePlus,
+  Printer,
+  Sparkles,
+  Trash2,
+} from 'lucide-react';
 import {
   ActiveTab,
   AICrossSystemAnalysis,
@@ -19,6 +27,13 @@ import { UpcomingAlertsCard } from './UpcomingAlertsCard';
 import { PdfExportModal } from './PdfExportModal';
 import { LifeGuidanceMap } from './LifeGuidanceMap';
 import { BLUEPRINT_LIMITS } from '../services/firestoreClientService';
+import {
+  formatNowTimestamp,
+  JOURNAL_KIND_META,
+  JournalCommentKind,
+  parseClientNotes,
+  serializeClientNotes,
+} from '../services/clientJournal';
 
 interface OverviewTabProps {
   client: ClientProfile;
@@ -63,14 +78,73 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
   isExportingPdf,
   pdfFeedback,
 }) => {
-  const [draftNotes, setDraftNotes] = useState(client.notes);
+  const parsedNotes = useMemo(
+    () => parseClientNotes(client.notes),
+    [client.notes]
+  );
+  const [draftFreeform, setDraftFreeform] = useState(parsedNotes.freeformNotes);
+  const [commentKind, setCommentKind] = useState<JournalCommentKind>('feedback');
+  const [commentInput, setCommentInput] = useState('');
+  const [commentFilter, setCommentFilter] = useState<'all' | JournalCommentKind>(
+    'all'
+  );
+  const [showFreeform, setShowFreeform] = useState(
+    Boolean(parsedNotes.freeformNotes.trim())
+  );
   const [savedIndicator, setSavedIndicator] = useState(false);
   const [isPdfModalOpen, setIsPdfModalOpen] = useState(false);
 
   useEffect(() => {
-    setDraftNotes(client.notes);
+    const parsed = parseClientNotes(client.notes);
+    setDraftFreeform(parsed.freeformNotes);
+    setShowFreeform(Boolean(parsed.freeformNotes.trim()));
     setSavedIndicator(false);
   }, [client.id, client.notes]);
+
+  const flashSaved = () => {
+    setSavedIndicator(true);
+    setTimeout(() => setSavedIndicator(false), 1800);
+  };
+
+  const handleAddJournalComment = (e: React.FormEvent) => {
+    e.preventDefault();
+    const text = commentInput.trim();
+    if (!text) return;
+    const newEntry = {
+      id: `jc-new-${Date.now()}`,
+      timestamp: formatNowTimestamp(),
+      kind: commentKind,
+      kindLabel: JOURNAL_KIND_META[commentKind].label,
+      content: text,
+    };
+    const nextSerialized = serializeClientNotes(
+      [newEntry, ...parsedNotes.comments],
+      draftFreeform,
+      BLUEPRINT_LIMITS.MAX_NOTES_LENGTH
+    );
+    onSaveNotes(nextSerialized);
+    setCommentInput('');
+    flashSaved();
+  };
+
+  const handleDeleteJournalComment = (id: string) => {
+    const nextComments = parsedNotes.comments.filter((c) => c.id !== id);
+    const nextSerialized = serializeClientNotes(
+      nextComments,
+      draftFreeform,
+      BLUEPRINT_LIMITS.MAX_NOTES_LENGTH
+    );
+    onSaveNotes(nextSerialized);
+    flashSaved();
+  };
+
+  const filteredComments = useMemo(
+    () =>
+      commentFilter === 'all'
+        ? parsedNotes.comments
+        : parsedNotes.comments.filter((c) => c.kind === commentFilter),
+    [parsedNotes.comments, commentFilter]
+  );
 
   const mingPalace = ziwei.palaces[ziwei.mingPalaceIndex];
   const bodyPalace = ziwei.palaces[ziwei.bodyPalaceIndex];
@@ -103,9 +177,9 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
       case 'monthly':
         return {
           title: `流月節律焦點（${targetDate.slice(0, 7)} · ${ziwei.activeMonthlyInfo.ganZhi}）`,
-          ziweiText: `流月命宮落本命「${monthlyPalace.name}」（${ziwei.activeMonthlyInfo.ganZhi}），主星：${monthlyPalace.majorStars.map((s) => s.name).join('、') || '空宮借對宮'}`,
-          baziText: `流月「${bazi.targetFlow.monthPillar.ganZhi}」（${bazi.targetFlow.monthPillar.tenStar} · ${bazi.targetFlow.monthPillar.terrain}），神煞：${bazi.targetFlow.monthPillar.shenSha.map((s) => s.name).join('、') || '無'}`,
-          tarotText: `年度主頻：${tarot.currentYearCard.card.name}（下次切換：${tarot.nextSwitchDate}）`,
+          ziweiText: `流月命宮落本命「${monthlyPalace.name}」（${ziwei.activeMonthlyInfo.ganZhi}），主星：${monthlyPalace.majorStars.map((s) => s.name).join('、') || (monthlyPalace.borrowedMajorStars.length > 0 ? `借${monthlyPalace.borrowedFromPalaceName}（${monthlyPalace.borrowedMajorStars.map((s) => s.name).join('、')}）` : '空宮')}`,
+          baziText: `流月「${bazi.targetFlow.monthPillar.ganZhi}」（${bazi.targetFlow.monthPillar.tenStar} · ${bazi.targetFlow.monthPillar.terrain}），喜用：${bazi.strengthAnalysis.favorableElements.join('、')}`,
+          tarotText: `個人流月牌：${tarot.currentMonthCard.card.displayNumber} ${tarot.currentMonthCard.card.name}（${tarot.currentMonthCard.formula}）`,
         };
       case 'daily':
         return {
@@ -126,10 +200,14 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
   })();
 
   const handleNotesBlurOrSave = () => {
-    if (draftNotes !== client.notes) {
-      onSaveNotes(draftNotes);
-      setSavedIndicator(true);
-      setTimeout(() => setSavedIndicator(false), 1800);
+    const nextSerialized = serializeClientNotes(
+      parsedNotes.comments,
+      draftFreeform,
+      BLUEPRINT_LIMITS.MAX_NOTES_LENGTH
+    );
+    if (nextSerialized !== client.notes) {
+      onSaveNotes(nextSerialized);
+      flashSaved();
     }
   };
 
@@ -571,38 +649,195 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
         </div>
       </section>
 
-      {/* Consultant Notes Quick Editor */}
-      <section className="rounded-lg border border-[#DDD6C7] bg-white p-5">
-        <div className="flex items-center justify-between">
-          <h2 className="font-serif text-sm font-semibold text-[#152924]">
-            諮詢師備忘筆記
-          </h2>
-          <div className="flex items-center gap-2">
-            {savedIndicator && (
-              <span className="inline-flex items-center gap-1 text-xs text-[#1E6B4B]">
-                <Check className="h-3.5 w-3.5" />
-                已儲存至命主資料庫
+      {/* Client Real-World Context, Feedback & Observation Comment Journal */}
+      <section className="rounded-lg border border-[#DDD6C7] bg-white p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#ECE6DA] pb-3">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-serif text-sm font-bold text-[#152924]">
+                命主現實處境、本人回饋與解盤觀察日誌
+              </h2>
+              <span className="inline-flex items-center gap-1 rounded bg-[#F4FAF7] px-2 py-0.5 text-[10.5px] font-medium text-[#1E6B4B]">
+                <Sparkles className="h-3 w-3" />
+                AI 解盤・單盤學習助手・PDF 會自動參考
               </span>
-            )}
+            </div>
+            <p className="mt-0.5 text-[11.5px] text-[#6B7974]">
+              隨時記下對方的現實近況、本人真實回饋或你的解盤驗證，累積越久系統越懂這個人（自動同步雲端／本機資料庫）
+            </p>
+          </div>
+          {savedIndicator && (
+            <span className="inline-flex items-center gap-1 text-xs font-medium text-[#1E6B4B]">
+              <Check className="h-3.5 w-3.5" />
+              已儲存至命主資料庫
+            </span>
+          )}
+        </div>
+
+        {/* Add New Comment Form */}
+        <form onSubmit={handleAddJournalComment} className="space-y-2.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              ['feedback', 'observation', 'context', 'verification'] as JournalCommentKind[]
+            ).map((k) => {
+              const active = commentKind === k;
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setCommentKind(k)}
+                  className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
+                    active
+                      ? 'border-[#152924] bg-[#152924] text-[#FAF8F3]'
+                      : 'border-[#DDD6C7] bg-[#FAF8F3] text-[#4C5A55] hover:bg-white'
+                  }`}
+                >
+                  {JOURNAL_KIND_META[k].label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <input
+              type="text"
+              value={commentInput}
+              maxLength={400}
+              onChange={(e) => setCommentInput(e.target.value)}
+              placeholder={JOURNAL_KIND_META[commentKind].placeholder}
+              className="flex-1 rounded-md border border-[#D4CCB9] bg-[#FAF8F3] px-3 py-2 text-xs text-[#152924] placeholder:text-[#96A29D] focus:border-[#152924] focus:bg-white focus:outline-none"
+            />
             <button
-              type="button"
-              onClick={handleNotesBlurOrSave}
-              disabled={draftNotes === client.notes}
-              className="rounded border border-[#D4CCB9] bg-[#FAF8F3] px-2.5 py-1 text-xs font-medium text-[#152924] transition-colors hover:bg-[#EFEAE0] disabled:opacity-40"
+              type="submit"
+              disabled={!commentInput.trim()}
+              className="inline-flex items-center justify-center gap-1.5 rounded-md bg-[#152924] px-3.5 py-2 text-xs font-medium text-[#FAF8F3] transition-colors hover:bg-[#23433B] disabled:opacity-45 whitespace-nowrap shrink-0"
             >
-              儲存筆記
+              <MessageSquarePlus className="h-3.5 w-3.5" />
+              新增{JOURNAL_KIND_META[commentKind].label}
             </button>
           </div>
+        </form>
+
+        {/* Comment Timeline List */}
+        {parsedNotes.comments.length > 0 ? (
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#6B7974]">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setCommentFilter('all')}
+                  className={`rounded px-2 py-0.5 transition-colors ${
+                    commentFilter === 'all'
+                      ? 'bg-[#EFEBE2] font-semibold text-[#152924]'
+                      : 'hover:text-[#152924]'
+                  }`}
+                >
+                  全部（{parsedNotes.comments.length}）
+                </button>
+                {(
+                  ['context', 'feedback', 'observation', 'verification'] as JournalCommentKind[]
+                ).map((k) => {
+                  const cnt = parsedNotes.comments.filter((c) => c.kind === k).length;
+                  if (cnt === 0) return null;
+                  return (
+                    <button
+                      key={`flt-${k}`}
+                      type="button"
+                      onClick={() => setCommentFilter(k)}
+                      className={`rounded px-2 py-0.5 transition-colors ${
+                        commentFilter === k
+                          ? 'bg-[#EFEBE2] font-semibold text-[#152924]'
+                          : 'hover:text-[#152924]'
+                      }`}
+                    >
+                      {JOURNAL_KIND_META[k].label}（{cnt}）
+                    </button>
+                  );
+                })}
+              </div>
+              <span className="font-mono text-[10.5px] tabular-nums">
+                {client.notes.length} / {BLUEPRINT_LIMITS.MAX_NOTES_LENGTH} 字
+              </span>
+            </div>
+
+            <div className="max-h-64 space-y-2 overflow-y-auto pr-1">
+              {filteredComments.map((item) => (
+                <div
+                  key={item.id}
+                  className="group flex items-start justify-between gap-3 rounded-md border border-[#ECE6DA] bg-[#FAF8F3] px-3.5 py-2.5 text-xs"
+                >
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`rounded border px-1.5 py-0.5 text-[10.5px] font-semibold ${JOURNAL_KIND_META[item.kind].badgeClass}`}
+                      >
+                        {item.kindLabel}
+                      </span>
+                      <span className="font-mono text-[10.5px] text-[#7A8782] tabular-nums">
+                        {item.timestamp}
+                      </span>
+                    </div>
+                    <p className="leading-relaxed text-[#1F2D28]">
+                      {item.content}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteJournalComment(item.id)}
+                    title="刪除此則紀錄"
+                    className="mt-0.5 shrink-0 rounded p-1 text-[#9AA5A0] opacity-60 transition-colors hover:bg-[#EFEAE0] hover:text-[#A63A2B] group-hover:opacity-100"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="rounded-md border border-dashed border-[#DDD6C7] bg-[#FAF8F3]/60 px-4 py-3 text-xs text-[#6B7974]">
+            尚未新增任何回饋或觀察紀錄。練習看盤時把對方的真實反饋或你的觀察記下來，AI 之後解盤就會自動結合這些線索，越解越準！
+          </div>
+        )}
+
+        {/* Collapsible Freeform Notes */}
+        <div className="border-t border-[#ECE6DA] pt-3">
+          <div className="flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => setShowFreeform((v) => !v)}
+              className="text-xs font-medium text-[#52605B] hover:text-[#152924]"
+            >
+              {showFreeform ? '▾ 收合自由備忘純文字筆記' : '▸ 展開自由備忘純文字筆記（選用）'}
+            </button>
+            {showFreeform && (
+              <button
+                type="button"
+                onClick={handleNotesBlurOrSave}
+                disabled={
+                  serializeClientNotes(
+                    parsedNotes.comments,
+                    draftFreeform,
+                    BLUEPRINT_LIMITS.MAX_NOTES_LENGTH
+                  ) === client.notes
+                }
+                className="rounded border border-[#D4CCB9] bg-[#FAF8F3] px-2.5 py-1 text-xs font-medium text-[#152924] transition-colors hover:bg-[#EFEAE0] disabled:opacity-40"
+              >
+                儲存純文字筆記
+              </button>
+            )}
+          </div>
+          {showFreeform && (
+            <textarea
+              rows={3}
+              value={draftFreeform}
+              maxLength={BLUEPRINT_LIMITS.MAX_NOTES_LENGTH}
+              onChange={(e) => setDraftFreeform(e.target.value)}
+              onBlur={handleNotesBlurOrSave}
+              placeholder="可在此填寫較長的非結構化諮詢備忘…"
+              className="mt-2 w-full rounded-md border border-[#E5DEC9] bg-[#FAF8F3] px-3 py-2 text-xs leading-relaxed text-[#25332E] focus:border-[#2B5B4C] focus:bg-white focus:outline-none"
+            />
+          )}
         </div>
-        <textarea
-          rows={3}
-          value={draftNotes}
-          maxLength={BLUEPRINT_LIMITS.MAX_NOTES_LENGTH}
-          onChange={(e) => setDraftNotes(e.target.value)}
-          onBlur={handleNotesBlurOrSave}
-          placeholder="點擊此處紀錄本次解盤觀察、命主反饋或追蹤事項…"
-          className="mt-2.5 w-full rounded-md border border-[#E5DEC9] bg-[#FAF8F3] px-3 py-2 text-sm leading-relaxed text-[#25332E] focus:border-[#2B5B4C] focus:bg-white focus:outline-none"
-        />
       </section>
 
       {/* PDF Report Structure Preview & Two-Edition Customization Modal */}

@@ -307,6 +307,7 @@ export interface HolisticChartSummaryPayload {
     solarBirthDate: string;
     birthTime: string;
     lunarBirthDate: string;
+    realWorldNotes?: string;
   };
   targetContext: {
     targetDate: string;
