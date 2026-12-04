@@ -14,6 +14,7 @@ import {
   ActiveTab,
   AICrossSystemAnalysis,
   AIStage1Summary,
+  ClientDeepPdfReport,
   ClientInput,
   ClientProfile,
   HoroscopeScope,
@@ -511,41 +512,83 @@ export default function App() {
     try {
       const reportScope = config.reportScope;
       const reportPayload =
-        reportScope === activeScope
-          ? charts.payload
-          : buildHolisticPayload(
+        config.edition === 'handout'
+          ? buildHolisticPayload(
               activeClient,
               charts.ziwei,
               charts.bazi,
               charts.tarot,
               targetDate,
-              reportScope
-            );
+              reportScope,
+              true
+            )
+          : reportScope === activeScope
+            ? charts.payload
+            : buildHolisticPayload(
+                activeClient,
+                charts.ziwei,
+                charts.bazi,
+                charts.tarot,
+                targetDate,
+                reportScope
+              );
 
+      let clientDeepReportForPdf: ClientDeepPdfReport | null = null;
       let summaryForPdf =
         config.edition === 'handout' ? null : currentAISummary;
-      // Fetch AI summary if checked: handout edition requests plain-language tone; consultant reuses cache if ready
-      if (config.sections.aiSummary && !summaryForPdf) {
-        try {
-          const res = await fetch('/api/reading/summary', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              chartSummary: reportPayload,
-              operationMode:
-                config.edition === 'handout' ? 'client' : 'consultant',
-            }),
-          });
-          const data = await res.json().catch(() => ({}));
-          if (res.ok && data.summary) {
-            summaryForPdf = data.summary as AIStage1Summary;
-            if (config.edition === 'consultant') {
-              setCurrentAISummary(summaryForPdf);
+
+      if (config.sections.aiSummary) {
+        if (config.edition === 'handout') {
+          try {
+            const res = await fetch('/api/reading/client-report', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ chartSummary: reportPayload }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (res.ok && data.report) {
+              clientDeepReportForPdf = data.report as ClientDeepPdfReport;
+            }
+          } catch {
+            // Fall through to summary fallback or deterministic 3-system guide
+          }
+
+          if (!clientDeepReportForPdf) {
+            try {
+              const res = await fetch('/api/reading/summary', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  chartSummary: reportPayload,
+                  operationMode: 'client',
+                }),
+              });
+              const data = await res.json().catch(() => ({}));
+              if (res.ok && data.summary) {
+                summaryForPdf = data.summary as AIStage1Summary;
+              }
+            } catch {
+              summaryForPdf = currentAISummary;
             }
           }
-        } catch {
-          // Fall back to existing summary if available
-          summaryForPdf = currentAISummary;
+        } else if (!summaryForPdf) {
+          try {
+            const res = await fetch('/api/reading/summary', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                chartSummary: reportPayload,
+                operationMode: 'consultant',
+              }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (res.ok && data.summary) {
+              summaryForPdf = data.summary as AIStage1Summary;
+              setCurrentAISummary(summaryForPdf);
+            }
+          } catch {
+            summaryForPdf = currentAISummary;
+          }
         }
       }
 
@@ -577,6 +620,7 @@ export default function App() {
         activeScope: reportScope,
         edition: config.edition,
         aiSummary: summaryForPdf,
+        clientDeepReport: clientDeepReportForPdf,
         crossSystemAnalysis: crossSystemForPdf,
         sections: config.sections,
       });

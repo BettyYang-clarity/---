@@ -532,6 +532,274 @@ const SYNASTRY_RESPONSE_SCHEMA = {
   ],
 };
 
+const CLIENT_SYSTEM_DECODE_SCHEMA = {
+  type: Type.OBJECT,
+  properties: {
+    keyAnchor: {
+      type: Type.STRING,
+      description: '該系統最具代表性的 1~2 個真實命盤錨點（例如：「命宮主星天機・身宮遷移」或「日主丙火・木火相生」或「人格牌魔術師・靈魂牌隱士」），簡潔明瞭。',
+    },
+    plainTitle: {
+      type: Type.STRING,
+      description: '用 10~18 字的白話短句，總結這個系統想傳達給命主的核心定位。',
+    },
+    plainMessage: {
+      type: Type.STRING,
+      description: '用白話把該系統的關鍵符號翻譯給客戶聽，說明「這在你的真實人生裡代表什麼」（110~160字）。',
+    },
+    strengthsAndStage: {
+      type: Type.STRING,
+      description: '點出這個系統顯示的具體天賦優勢，以及最適合發揮的舞台或工作/關係方式（70~110字）。',
+    },
+    watchOut: {
+      type: Type.STRING,
+      description: '點出這個系統提醒的慣性盲點、能量消耗點或需要設界線的地方（60~95字）。',
+    },
+  },
+  required: ['keyAnchor', 'plainTitle', 'plainMessage', 'strengthsAndStage', 'watchOut'],
+};
+
+const CLIENT_REPORT_RESPONSE_SCHEMA = {
+  type: Type.OBJECT,
+  properties: {
+    executiveIntro: {
+      type: Type.OBJECT,
+      properties: {
+        headline: {
+          type: Type.STRING,
+          description: '14~24字專屬總標題，讓客戶一眼看懂自己的核心特質與當下人生階段。',
+        },
+        summary: {
+          type: Type.STRING,
+          description: '150~220字白話總評，直接對客戶本人說（「你」），整合紫微、八字、塔羅三大系統，說明你是什麼樣的人、目前正站在哪個關鍵路口，以及這份報告能幫你做什麼決定。',
+        },
+        coreKeywords: {
+          type: Type.ARRAY,
+          items: { type: Type.STRING },
+          description: '3~4 個好記且精準的個人特質標籤（每個 4~8 字）。',
+        },
+      },
+      required: ['headline', 'summary', 'coreKeywords'],
+    },
+    threeSystems: {
+      type: Type.OBJECT,
+      properties: {
+        ziwei: {
+          ...CLIENT_SYSTEM_DECODE_SCHEMA,
+          description: '紫微斗數解碼：聚焦人生舞台、決策風格、命宮/身宮與三方四正帶來的訊息。',
+        },
+        bazi: {
+          ...CLIENT_SYSTEM_DECODE_SCHEMA,
+          description: '子平八字解碼：聚焦先天能量底盤、五行強弱平衡、工作節奏與環境適配。',
+        },
+        tarot: {
+          ...CLIENT_SYSTEM_DECODE_SCHEMA,
+          description: '生日塔羅密碼解碼：聚焦人格牌（外在展現）、靈魂牌（深層渴望）、陰影/導師牌（反覆課題）與今年個人流年牌。',
+        },
+        crossSystemResonance: {
+          type: Type.ARRAY,
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              title: {
+                type: Type.STRING,
+                description: '三系統共同指向的核心結論標題（10~18字）。',
+              },
+              sharedProof: {
+                type: Type.STRING,
+                description: '用白話說明紫微、八字、塔羅各自如何呼應這個結論（60~95字，可自然提及關鍵星曜/五行/牌名並立刻白話翻譯）。',
+              },
+              meaningForYou: {
+                type: Type.STRING,
+                description: '這個共鳴對客戶現實生活的意義與具體方向（60~95字）。',
+              },
+            },
+            required: ['title', 'sharedProof', 'meaningForYou'],
+          },
+          description: '固定產出 3 則三系統交叉印證的深度發現。',
+        },
+      },
+      required: ['ziwei', 'bazi', 'tarot', 'crossSystemResonance'],
+    },
+    selfManual: {
+      type: Type.OBJECT,
+      properties: {
+        headline: {
+          type: Type.STRING,
+          description: '個人使用說明書的總標題（12~20字）。',
+        },
+        coreTalents: {
+          type: Type.STRING,
+          description: '具體說明你最值錢的天賦是什麼、怎麼用才能放大價值（90~130字）。',
+        },
+        bestEnvironment: {
+          type: Type.STRING,
+          description: '說明最適合你的工作型態、團隊角色、合作對象與生活節奏（90~130字）。',
+        },
+        blindSpotPattern: {
+          type: Type.STRING,
+          description: '誠實且具建設性地指出你在壓力下或關鍵選擇時，最常掉進去的思考/行為循環（90~130字）。',
+        },
+        growthKey: {
+          type: Type.STRING,
+          description: '突破慣性盲點、把潛能真正轉化成成果的關鍵心法（80~120字）。',
+        },
+      },
+      required: ['headline', 'coreTalents', 'bestEnvironment', 'blindSpotPattern', 'growthKey'],
+    },
+    decadalStrategy: {
+      type: Type.OBJECT,
+      properties: {
+        headline: {
+          type: Type.STRING,
+          description: '當前十年大限戰略定位標題（12~22字）。',
+        },
+        currentDecadeMission: {
+          type: Type.STRING,
+          description: '結合紫微大限與八字大運，白話說明這 10 年你真正該完成的主線任務與重心（100~150字）。',
+        },
+        stageStatusAdvice: {
+          type: Type.STRING,
+          description: '針對目前走到這段十年的第幾年（開局／深耕／收尾換軌），說明現在該加速、穩固還是調整節奏（90~140字）。',
+        },
+        nextDecadePrep: {
+          type: Type.STRING,
+          description: '明確指出下一個大限的換軌時間與主題轉換方向，並告訴客戶現在就該提前累積哪些能力、人脈或資源（100~150字）。',
+        },
+      },
+      required: ['headline', 'currentDecadeMission', 'stageStatusAdvice', 'nextDecadePrep'],
+    },
+    yearlyActionPlan: {
+      type: Type.OBJECT,
+      properties: {
+        headline: {
+          type: Type.STRING,
+          description: '今年流年整體攻守標題（12~22字）。',
+        },
+        overallStrategy: {
+          type: Type.STRING,
+          description: '綜合今年紫微流年四化、八字流年與塔羅流年牌，講清楚今年整體該「攻什麼、守什麼、捨什麼」（110~160字）。',
+        },
+        domains: {
+          type: Type.ARRAY,
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              domain: {
+                type: Type.STRING,
+                description: '固定依序為：事業、財運、感情、健康。',
+              },
+              light: {
+                type: Type.STRING,
+                description: '固定為 green、yellow 或 red。',
+              },
+              statusLabel: {
+                type: Type.STRING,
+                description: '3~6字狀態標籤（例如：順勢擴張、穩健佈局、先守後攻、設線止損）。',
+              },
+              situation: {
+                type: Type.STRING,
+                description: '今年該領域的實際局勢與白話解讀（45~75字）。',
+              },
+              opportunity: {
+                type: Type.STRING,
+                description: '最值得把握的切入點或順風機會（35~60字）。',
+              },
+              riskWarning: {
+                type: Type.STRING,
+                description: '最容易踩雷或白耗精力的風險提醒（35~60字）。',
+              },
+              concreteAction: {
+                type: Type.STRING,
+                description: '1~2 個具體可立刻執行的現實做法（45~75字）。',
+              },
+            },
+            required: ['domain', 'light', 'statusLabel', 'situation', 'opportunity', 'riskWarning', 'concreteAction'],
+          },
+          description: '固定依序包含 事業、財運、感情、健康 四項。',
+        },
+      },
+      required: ['headline', 'overallStrategy', 'domains'],
+    },
+    multiYearRoadmap: {
+      type: Type.OBJECT,
+      properties: {
+        headline: {
+          type: Type.STRING,
+          description: '未來 3~5 年路線圖標題（12~22字）。',
+        },
+        summary: {
+          type: Type.STRING,
+          description: '綜覽未來數年的高低起伏、高峰年與築底/轉折年，讓客戶有中長期心理準備與節奏感（90~140字）。',
+        },
+        milestones: {
+          type: Type.ARRAY,
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              year: {
+                type: Type.INTEGER,
+                description: '西元年份（必須嚴格取自輸入 JSON 的 futureContext.upcomingYears）。',
+              },
+              phaseTag: {
+                type: Type.STRING,
+                description: '4~6字年度節奏標籤（例如：蓄能打底、順勢突破、關鍵轉折、收成檢視、換軌前哨）。',
+              },
+              focusTheme: {
+                type: Type.STRING,
+                description: '該年度的核心主題（8~18字）。',
+              },
+              strategy: {
+                type: Type.STRING,
+                description: '結合該年紫微流年、八字十神與塔羅流年牌，給出具體可執行的年度策略（65~105字）。',
+              },
+            },
+            required: ['year', 'phaseTag', 'focusTheme', 'strategy'],
+          },
+          description: '依時間順序列出 4~5 個年度策略（從今年開始往後推 4~5 年）。',
+        },
+      },
+      required: ['headline', 'summary', 'milestones'],
+    },
+    closingChecklist: {
+      type: Type.OBJECT,
+      properties: {
+        headline: {
+          type: Type.STRING,
+          description: '行動清單總標題（12~20字）。',
+        },
+        externalActions: {
+          type: Type.ARRAY,
+          items: { type: Type.STRING },
+          description: '固定 3 條「現在就能開始做」的具體現實造命行動（每條 35~65 字，有動詞、有情境、可驗證）。',
+        },
+        internalMindset: {
+          type: Type.ARRAY,
+          items: { type: Type.STRING },
+          description: '固定 3 條「遇到卡關時提醒自己」的內在覺察與心智轉念句（每條 35~65 字）。',
+        },
+      },
+      required: ['headline', 'externalActions', 'internalMindset'],
+    },
+  },
+  required: [
+    'executiveIntro',
+    'threeSystems',
+    'selfManual',
+    'decadalStrategy',
+    'yearlyActionPlan',
+    'multiYearRoadmap',
+    'closingChecklist',
+  ],
+};
+
+const CLIENT_REPORT_SYSTEM_INSTRUCTION = `你是一位資深且極具洞察力的人生策略與全息命理顧問，正在為客戶撰寫一份「正式交付、可反覆翻閱」的個人專屬人生指南 PDF 報告。
+請嚴格遵守以下核心原則：
+1. 【真實有據，絕不憑空捏造】：100% 依據輸入 JSON 中已算好的紫微斗數、子平八字、生日塔羅密碼與 futureContext（大限進度、未來十年趨勢、塔羅流年軌跡、近 90 天節氣提醒）撰寫，嚴禁自行重算干支、星曜或年份。
+2. 【保留關鍵錨點 ＋ 立刻白話翻譯】：不要完全藏起命盤符號（否則客戶會覺得太空泛像通用運勢），也不要堆砌沒翻譯的術語！正確寫法是「點出關鍵命盤名稱（例如：紫微命宮天機星、八字丙火日主、塔羅人格牌魔術師），並立刻用日常白話翻譯成客戶能直接對號入座的行為與人生情境」。
+3. 【拒絕空泛雞湯，給出具體方向與取捨】：不要寫「保持正向、順其自然、多注意溝通」這類套話；請直接講明「適合做什麼選擇、不適合碰什麼局、在什麼時間點該進攻或收斂、如何把盲點轉化為優勢」。
+4. 【第二人稱親切專業】：全程以繁體中文（台灣慣用語彙 zh-TW）直接用「你」稱呼客戶，語氣溫潤、清明、有力量，讓客戶讀完後真正更了解自己，也對未來的大限與流年方向心裡有底。`;
+
 const SYSTEM_INSTRUCTION = `你是一位精通東方傳統命理（勸學齋紫微斗數規則、主流子平八字）與西方原型心理學（Mary K. Greer 生日塔羅密碼）的資深商用命理顧問。
 請嚴格遵守以下準則：
 1. 絕對以輸入 JSON 中已算好的「紫微斗數、子平八字、生日塔羅密碼」數據為唯一依據，嚴禁自行重新推算農曆、干支、四化或塔羅數字。
@@ -911,6 +1179,71 @@ ${JSON.stringify(synastryPayload, null, 2)}`;
 
     const parsed = parseModelJson(text);
     res.json({ analysis: parsed });
+  } catch (err) {
+    const info = classifyGeminiError(err);
+    res
+      .status(info.status)
+      .json({ code: info.code, error: info.message, reason: info.reason });
+  }
+});
+
+app.post('/api/reading/client-report', async (req, res) => {
+  const chartSummary = req.body?.chartSummary;
+  if (
+    !chartSummary ||
+    typeof chartSummary !== 'object' ||
+    !chartSummary.ziwei ||
+    !chartSummary.bazi ||
+    !chartSummary.tarot
+  ) {
+    res.status(400).json({
+      code: 'INVALID_INPUT',
+      error: '缺少完整的結構化命盤摘要資料。',
+    });
+    return;
+  }
+
+  const ai = getGeminiClient();
+  if (!ai) {
+    res.status(503).json({
+      code: 'MISSING_API_KEY',
+      error:
+        '尚未偵測到有效的 GEMINI_API_KEY，因此無法生成 AI 深度交付報告內容；系統將改以基礎排盤資料輸出 PDF。',
+    });
+    return;
+  }
+
+  try {
+    const prompt = `請依據以下已精密計算完成的個人全息命盤與未來時間軸 JSON 數據，為這位客戶撰寫一份「內容扎實、白話易懂、有命盤依據、有未來策略」的正式交付閱讀版報告。
+
+請特別注意：
+1. 三系統解碼（threeSystems）：讓客戶清楚知道「紫微斗數看人生舞台與決策劇本」、「子平八字看先天能量底盤與節奏」、「生日塔羅密碼看內在原型與靈魂功課」各自帶來的具體訊息，並用 3 則 crossSystemResonance 說明三個系統共同印證的核心結論。
+2. 認識自己（selfManual）：寫成一份真正能派上用場的「個人使用說明書」（天賦、最佳環境、壓力盲點、成長心法）。
+3. 大限十年戰略（decadalStrategy）：務必結合 futureContext.decadeProgress、currentDecadeTheme、nextDecadeShift 與 nextDecadeTheme，講清楚這十年主線任務、現在走到哪裡、以及換大限前該提前準備什麼。
+4. 今年流年攻守藍圖（yearlyActionPlan）：事業、財運、感情、健康四項皆須講明現象、機會、雷區與可立刻執行的具體做法。
+5. 未來 3~5 年路線圖（multiYearRoadmap）：務必嚴格對應 futureContext.upcomingYears 的真實西元年份與事件，給出分年度的具體策略。
+
+全息命盤與未來時間軸 JSON：
+${JSON.stringify(chartSummary, null, 2)}`;
+
+    const response = await generateWithFallback(ai, {
+      contents: prompt,
+      systemInstruction: CLIENT_REPORT_SYSTEM_INSTRUCTION,
+      responseMimeType: 'application/json',
+      responseSchema: CLIENT_REPORT_RESPONSE_SCHEMA,
+    });
+
+    const text = (response.text ?? '').trim();
+    if (!text) {
+      res.status(502).json({
+        code: 'EMPTY_RESPONSE',
+        error: 'AI 交付報告回應為空，請重新嘗試。',
+      });
+      return;
+    }
+
+    const parsed = parseModelJson(text);
+    res.json({ report: parsed });
   } catch (err) {
     const info = classifyGeminiError(err);
     res

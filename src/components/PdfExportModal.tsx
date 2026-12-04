@@ -166,14 +166,14 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
       {
         key: 'aiSummary',
         title: isHandout
-          ? 'AI 運勢重點與行動建議（白話版）'
+          ? '三系統生命藍圖解碼、大限流年策略與未來路線圖'
           : 'AI 深度解盤總結（四大結構化大綱）',
         description: isHandout
-          ? '以俐落白話輸出總評、事業／財運／感情／健康四維燈號與具體取捨建議。'
+          ? '保留關鍵命盤座標並直接白話翻譯：完整涵蓋紫微／八字／塔羅三系統訊息與交叉印證、個人使用說明書、大限換軌準備、今年四維深度策略與未來 3–5 年分年路線圖。'
           : '完整輸出人生總評、四維狀態燈號、盲區轉化與具體行動策略。',
-        estPages: 1.4,
+        estPages: isHandout ? 4.8 : 1.4,
         statusNote: isHandout
-          ? '匯出時自動轉譯白話版'
+          ? '匯出時即時生成深度交付版'
           : aiSummary
             ? '已就緒'
             : '匯出時自動載入',
@@ -330,7 +330,7 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
                   </span>
                 </div>
                 <p className="mt-1.5 text-xs leading-relaxed text-[#4C5A55]">
-                  適合送給認識的人或諮詢對象閱讀：全篇白話好懂、封面不顯示艱深術語，預設收錄「十年階段與今年精力配置」、十年趨勢、三個月節氣提醒、AI 白話策略與情緒曲線，並預設隱藏命盤原表與內部筆記。
+                  適合正式交付給客戶或親友閱讀：保留關鍵命盤座標並直接白話翻譯，完整收錄「紫微 × 八字 × 塔羅三系統解碼與交叉印證、個人使用說明書、大限戰略與換軌準備、今年四維具體策略、未來 3–5 年分年路線圖」與趨勢／情緒圖表。
                 </p>
               </button>
 
@@ -414,7 +414,7 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
 
               {isHandout ? (
                 <div className="border-t border-[#EFEAE0] pt-2 text-xs leading-relaxed text-[#354540]">
-                  「交付閱讀版」封面將自動以白話呈現當前十年階段、主線任務與流年課題；若勾選「AI 運勢重點與行動建議」，匯出時會即時產出無艱深術語的交付版本（不覆蓋工作台專業快取）。
+                  「交付閱讀版」將以易懂白話整合三大系統（紫微・八字・塔羅）帶來的核心訊息與交叉印證，並結合未來十年趨勢與大限換軌進度，產出包含個人使用說明書、今年四維具體策略與未來 3–5 年分年行動路線圖的完整指南。
                 </div>
               ) : (
                 <div className="grid grid-cols-1 gap-2 text-xs leading-relaxed text-[#354540] md:grid-cols-3">

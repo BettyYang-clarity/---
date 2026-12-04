@@ -337,6 +337,100 @@ export interface HolisticChartSummaryPayload {
     yearCyclePeriod: string;
     nextSwitchDate: string;
   };
+  futureContext?: {
+    actualAge: number;
+    decadeProgress: string;
+    currentDecadeTheme: string;
+    nextDecadeShift: string;
+    nextDecadeTheme: string;
+    upcomingYears: Array<{
+      year: number;
+      age: number;
+      ganZhi: string;
+      compositeScore: number;
+      ziweiYearlyPalace: string;
+      baziTenStar: string;
+      tarotYearCard: string;
+      turningLabel: string | null;
+      highlight: string;
+    }>;
+    tenYearPeak: string;
+    tenYearTrough: string;
+    next90DaysHighlights: string[];
+  };
+}
+
+// ---------- Client-Facing Deep PDF Report (交付閱讀版專屬深度結構) ----------
+
+export interface ClientSystemDecodeCard {
+  keyAnchor: string; // e.g., "命宮主星：天機、巨門｜身宮：遷移"
+  plainTitle: string; // 白話一句話定位
+  plainMessage: string; // 系統想告訴你的核心訊息（白話翻譯）
+  strengthsAndStage: string; // 天賦優勢與最適合的發揮場域
+  watchOut: string; // 容易卡關的慣性或盲點提醒
+}
+
+export interface ClientDomainStrategy {
+  domain: '事業' | '財運' | '感情' | '健康';
+  light: TrafficLightColor;
+  statusLabel: string;
+  situation: string; // 今年實際狀況與底層訊號白話說明
+  opportunity: string; // 可把握的順風機會
+  riskWarning: string; // 需避開的雷區與止損線
+  concreteAction: string; // 立即可執行的具體做法
+}
+
+export interface ClientYearMilestone {
+  year: number;
+  phaseTag: string; // e.g., "關鍵轉折" / "順勢擴張" / "蓄能整頓" / "換軌前哨"
+  focusTheme: string; // 該年度核心主題（8~16字）
+  strategy: string; // 具體策略與該提前準備的事（60~100字）
+}
+
+export interface ClientDeepPdfReport {
+  executiveIntro: {
+    headline: string; // 14~24字專屬總標題
+    summary: string; // 150~220字白話開場總評，直接點出你是什麼樣的人、正處在什麼時刻
+    coreKeywords: string[]; // 3~4 個好記的個人核心標籤
+  };
+  threeSystems: {
+    ziwei: ClientSystemDecodeCard;
+    bazi: ClientSystemDecodeCard;
+    tarot: ClientSystemDecodeCard;
+    crossSystemResonance: Array<{
+      title: string; // 三系統共同指向的核心結論標題
+      sharedProof: string; // 用白話說明三系統各自怎麼呼應
+      meaningForYou: string; // 對客戶人生的實際意義與方向
+    }>;
+  };
+  selfManual: {
+    headline: string;
+    coreTalents: string; // 你最值錢的天賦與使用方式
+    bestEnvironment: string; // 最適合你的舞台、工作與合作模式
+    blindSpotPattern: string; // 反覆卡關的內在慣性與壓力模式
+    growthKey: string; // 突破瓶頸的關鍵心法
+  };
+  decadalStrategy: {
+    headline: string;
+    currentDecadeMission: string; // 這十年大限真正要完成的任務與定位
+    stageStatusAdvice: string; // 針對目前走到第幾年（開局/深耕/收尾）的務實策略
+    nextDecadePrep: string; // 銜接下一個大限前，現在就該開始累積的籌碼與準備
+  };
+  yearlyActionPlan: {
+    headline: string;
+    overallStrategy: string; // 今年整體攻守總方針
+    domains: ClientDomainStrategy[]; // 固定 4 項：事業、財運、感情、健康
+  };
+  multiYearRoadmap: {
+    headline: string;
+    summary: string; // 未來 3~5 年大局勢總覽
+    milestones: ClientYearMilestone[]; // 3~5 個未來關鍵年份策略
+  };
+  closingChecklist: {
+    headline: string;
+    externalActions: string[]; // 3 條可立刻落地的現實造命行動
+    internalMindset: string[]; // 2~3 條內在覺察與心智轉念提醒
+  };
 }
 
 export type TrafficLightColor = 'green' | 'yellow' | 'red';

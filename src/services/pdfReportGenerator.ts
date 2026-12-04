@@ -3,7 +3,9 @@ import {
   AICrossSystemAnalysis,
   AIStage1Summary,
   BaziChartResult,
+  ClientDeepPdfReport,
   ClientProfile,
+  ClientSystemDecodeCard,
   FiveElement,
   HoroscopeScope,
   PdfExportSections,
@@ -30,6 +32,7 @@ export interface HolisticPdfExportInput {
   activeScope: HoroscopeScope;
   edition?: PdfReportEdition;
   aiSummary: AIStage1Summary | null;
+  clientDeepReport?: ClientDeepPdfReport | null;
   crossSystemAnalysis?: AICrossSystemAnalysis | null;
   sections?: PdfExportSections;
 }
@@ -2347,9 +2350,14 @@ function renderEmotionalFlowSection(doc: EditorialCanvasDoc, input: HolisticPdfE
 
 function renderAISummarySection(doc: EditorialCanvasDoc, input: HolisticPdfExportInput) {
   const { aiSummary } = input;
+  const isHandout = (input.edition ?? 'consultant') === 'handout';
   doc.drawSectionHeader(
-    'AI 深度解盤總結（全息結構化大綱）',
-    '整合紫微勸學齋四化、子平八字十神神煞與生日塔羅原型生成之雙向造命與覺察總覽'
+    isHandout
+      ? '專屬運勢重點與行動建議'
+      : 'AI 深度解盤總結（全息結構化大綱）',
+    isHandout
+      ? '整合紫微、八字與塔羅三大系統核心訊息，提供當下攻守方向與自我覺察建議'
+      : '整合紫微勸學齋四化、子平八字十神神煞與生日塔羅原型生成之雙向造命與覺察總覽'
   );
 
   if (!aiSummary) {
@@ -2847,6 +2855,491 @@ function renderNotesSection(doc: EditorialCanvasDoc, notes: string) {
 }
 
 /**
+ * Shared editorial card drawer for rich client-facing handout sections.
+ */
+function drawClientEditorialCard(
+  doc: EditorialCanvasDoc,
+  opts: {
+    kicker: string;
+    accent: string;
+    headline: string;
+    badge?: string;
+    bgTint?: string;
+    blocks: Array<{ label?: string; labelColor?: string; text: string }>;
+  }
+) {
+  const innerW = CONTENT_W - 48;
+  const headFont = `700 21.5px ${FONT_SERIF}`;
+  const bodyFont = `400 17.5px ${FONT_SANS}`;
+  const badgeFont = `500 15px ${FONT_MONO}`;
+
+  const hLines = doc.wrapText(opts.headline, innerW, headFont);
+  const badgeLines = opts.badge
+    ? doc.wrapText(opts.badge, innerW, badgeFont)
+    : [];
+  const wrappedBlocks = opts.blocks.map((b) => ({
+    ...b,
+    lines: doc.wrapText(
+      b.label ? `${b.label}：${b.text}` : b.text,
+      innerW,
+      bodyFont
+    ),
+  }));
+
+  const headerH =
+    20 +
+    26 +
+    (badgeLines.length > 0 ? badgeLines.length * 22 + 6 : 0) +
+    hLines.length * 32 +
+    12;
+  const bodyH =
+    wrappedBlocks.reduce((sum, b) => sum + b.lines.length * 28 + 10, 0) + 14;
+  const totalH = headerH + bodyH;
+
+  doc.ensureSpace(totalH + 18);
+  doc.drawCardBox(MARGIN_X, doc.y, CONTENT_W, totalH, COLORS.white, COLORS.hairline);
+
+  const ctx = doc.ctx;
+  doc.resetTextState();
+
+  if (opts.bgTint) {
+    ctx.fillStyle = opts.bgTint;
+    ctx.fillRect(MARGIN_X + 1, doc.y + 1, CONTENT_W - 2, headerH - 4);
+    ctx.strokeStyle = COLORS.hairlineSoft;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(MARGIN_X, doc.y + headerH - 4);
+    ctx.lineTo(MARGIN_X + CONTENT_W, doc.y + headerH - 4);
+    ctx.stroke();
+  }
+
+  let ly = doc.y + 20;
+  ctx.font = `600 16px ${FONT_SANS}`;
+  ctx.fillStyle = opts.accent;
+  ctx.fillText(opts.kicker, MARGIN_X + 24, ly);
+  ly += 26;
+
+  if (badgeLines.length > 0) {
+    ctx.font = badgeFont;
+    ctx.fillStyle = COLORS.textMuted;
+    badgeLines.forEach((l) => {
+      ctx.fillText(l, MARGIN_X + 24, ly);
+      ly += 22;
+    });
+    ly += 6;
+  }
+
+  ctx.font = headFont;
+  ctx.fillStyle = COLORS.inkGreen;
+  hLines.forEach((l) => {
+    ctx.fillText(l, MARGIN_X + 24, ly);
+    ly += 32;
+  });
+  ly += 12;
+
+  wrappedBlocks.forEach((b) => {
+    ctx.font = bodyFont;
+    b.lines.forEach((l, idx) => {
+      ctx.fillStyle = idx === 0 && b.labelColor ? b.labelColor : COLORS.textBody;
+      ctx.fillText(l, MARGIN_X + 24, ly);
+      ly += 28;
+    });
+    ly += 10;
+  });
+
+  doc.y += totalH + 18;
+}
+
+/**
+ * Deterministic fallback for the 3-system plain-language guide when AI report is unavailable.
+ */
+function renderDeterministicThreeSystemsFallback(
+  doc: EditorialCanvasDoc,
+  input: HolisticPdfExportInput
+) {
+  const { ziwei, bazi, tarot } = input;
+  const ming = ziwei.palaces[ziwei.mingPalaceIndex];
+  const body = ziwei.palaces[ziwei.bodyPalaceIndex];
+  const decPalace = ziwei.palaces[ziwei.activeDecadalInfo.index];
+  const yrPalace = ziwei.palaces[ziwei.activeYearlyInfo.index];
+  const mingStars = ming.majorStars.map((s) => s.name).join('、') || '空宮（借對宮星曜）';
+  const sortedEls = (Object.entries(bazi.elementCounts) as Array<[FiveElement, number]>).sort(
+    (a, b) => b[1] - a[1]
+  );
+  const strongestEl = sortedEls[0];
+  const weakestEl = sortedEls[sortedEls.length - 1];
+
+  doc.drawSectionHeader(
+    '認識你自己：紫微 × 八字 × 塔羅三系統核心解碼',
+    '用白話帶你看懂三大命盤系統各自傳達的訊息與人生定位'
+  );
+
+  drawClientEditorialCard(doc, {
+    kicker: '一、紫微斗數｜看你的人生舞台與決策風格',
+    accent: COLORS.inkGreen,
+    badge: `命盤座標：命宮主星「${mingStars}」 · 身宮落「${body.name}」 · ${ziwei.fiveElementsClass}`,
+    headline: `你的核心行動舞台與這段時期的運勢焦點`,
+    bgTint: '#F4F7F5',
+    blocks: [
+      {
+        label: '先天主星與身宮',
+        labelColor: COLORS.inkGreen,
+        text: `你的命宮主星為「${mingStars}」，代表你處理問題與面對人生時最自然的核心性格；後天重心（身宮）落在「${body.name}」，隨著年紀增長，你在該領域的投入與成就感會越來越明顯。`,
+      },
+      {
+        label: '大限與流年落點',
+        labelColor: COLORS.pine,
+        text: `目前十年大限重心落在「${decPalace.name}」（${ziwei.activeDecadalInfo.range[0]}–${ziwei.activeDecadalInfo.range[1]}歲），而今年流年重心落在「${yrPalace.name}」。建議把主要決策與資源對齊這兩個領域，更容易順勢推進。`,
+      },
+    ],
+  });
+
+  drawClientEditorialCard(doc, {
+    kicker: '二、子平八字｜看你的先天能量底盤與節奏',
+    accent: COLORS.pine,
+    badge: `命盤座標：日主「${bazi.dayMaster.stem}（${bazi.dayMaster.yinYang}${bazi.dayMaster.element}）」 · 五行偏旺「${strongestEl[0]}（${strongestEl[1]}）」／偏弱「${weakestEl[0]}（${weakestEl[1]}）」`,
+    headline: `你是「${bazi.dayMaster.yinYang}${bazi.dayMaster.element}」特質，能量運用與環境適配是關鍵`,
+    bgTint: '#F5FAF7',
+    blocks: [
+      {
+        label: '五行結構與節奏',
+        labelColor: COLORS.pine,
+        text: `你的能量底盤以「${bazi.dayMaster.stem}（${bazi.dayMaster.yinYang}${bazi.dayMaster.element}）」為核心，整體五行中「${strongestEl[0]}」能量最豐沛、「${weakestEl[0]}」相對稀缺。工作與生活安排上，善用自己最強的能量發揮優勢，同時留意補足偏弱環節，能大幅降低內耗。`,
+      },
+      {
+        label: '大運與流年氣場',
+        labelColor: COLORS.gold,
+        text: `${bazi.targetFlow.activeDecade ? `目前走「${bazi.targetFlow.activeDecade.ganZhi}」大運（${bazi.targetFlow.activeDecade.tenStar}，${bazi.targetFlow.activeDecade.startAge}–${bazi.targetFlow.activeDecade.endAge}歲）` : '目前處於起運前打底階段'}，今年流年為「${bazi.targetFlow.yearGanZhi}（${bazi.targetFlow.yearTenStar}）」，建議順應今年的主軸節奏做攻守取捨。`,
+      },
+    ],
+  });
+
+  drawClientEditorialCard(doc, {
+    kicker: '三、生日塔羅密碼｜看你的內在原型與今年靈魂功課',
+    accent: COLORS.gold,
+    badge: `命盤座標：人格牌「${tarot.personalityCard.name}」 · 靈魂牌「${tarot.soulCard.name}」 · 今年流年牌「${tarot.currentYearCard.card.name}」`,
+    headline: `${tarot.constellation.name}：${tarot.constellation.title}`,
+    bgTint: '#FCF9F0',
+    blocks: [
+      {
+        label: `人格牌「${tarot.personalityCard.name}」（外在展現）`,
+        labelColor: COLORS.gold,
+        text: `${tarot.personalityCard.essence} 亮面優勢：${tarot.personalityCard.lightSide}`,
+      },
+      {
+        label: `靈魂牌「${tarot.soulCard.name}」（內在渴望）`,
+        labelColor: COLORS.inkGreen,
+        text: `${tarot.soulCard.essence} 成長課題：${tarot.soulCard.growthLesson}`,
+      },
+      {
+        label: `今年流年牌「${tarot.currentYearCard.card.name}」（有效至 ${tarot.nextSwitchDate}）`,
+        labelColor: COLORS.pine,
+        text: `${tarot.currentYearCard.card.essence} 提醒留意陰影面：${tarot.currentYearCard.card.shadowSide}`,
+      },
+    ],
+  });
+}
+
+function renderClientThreeSystemsAndSelfSection(
+  doc: EditorialCanvasDoc,
+  report: ClientDeepPdfReport
+) {
+  doc.drawSectionHeader(
+    '認識你自己：紫微 × 八字 × 塔羅三系統生命藍圖',
+    '保留關鍵命盤座標並直接白話翻譯，帶你看懂三個系統各自傳達的訊息與共同印證'
+  );
+
+  // Executive Intro Card
+  drawClientEditorialCard(doc, {
+    kicker: '全息總覽開場',
+    accent: COLORS.gold,
+    headline: report.executiveIntro.headline,
+    bgTint: '#FCF9F0',
+    blocks: [
+      { text: report.executiveIntro.summary },
+      ...(report.executiveIntro.coreKeywords?.length
+        ? [
+            {
+              label: '你的個人核心標籤',
+              labelColor: COLORS.gold,
+              text: report.executiveIntro.coreKeywords.join('  ·  '),
+            },
+          ]
+        : []),
+    ],
+  });
+
+  // 3 Individual System Decode Cards
+  const systemDefs: Array<{
+    kicker: string;
+    accent: string;
+    bgTint: string;
+    data: ClientSystemDecodeCard;
+  }> = [
+    {
+      kicker: '系統一、紫微斗數｜看你的人生舞台與決策劇本',
+      accent: COLORS.inkGreen,
+      bgTint: '#F4F7F5',
+      data: report.threeSystems.ziwei,
+    },
+    {
+      kicker: '系統二、子平八字｜看你的先天能量底盤與環境節奏',
+      accent: COLORS.pine,
+      bgTint: '#F5FAF7',
+      data: report.threeSystems.bazi,
+    },
+    {
+      kicker: '系統三、生日塔羅密碼｜看你的內在原型與靈魂功課',
+      accent: COLORS.gold,
+      bgTint: '#FCF9F0',
+      data: report.threeSystems.tarot,
+    },
+  ];
+
+  systemDefs.forEach((sys) => {
+    drawClientEditorialCard(doc, {
+      kicker: sys.kicker,
+      accent: sys.accent,
+      badge: `命盤依據：${sys.data.keyAnchor}`,
+      headline: sys.data.plainTitle,
+      bgTint: sys.bgTint,
+      blocks: [
+        {
+          label: '白話解讀',
+          labelColor: COLORS.inkGreen,
+          text: sys.data.plainMessage,
+        },
+        {
+          label: '天賦與最佳舞台',
+          labelColor: COLORS.green,
+          text: sys.data.strengthsAndStage,
+        },
+        {
+          label: '慣性盲點提醒',
+          labelColor: COLORS.vermilion,
+          text: sys.data.watchOut,
+        },
+      ],
+    });
+  });
+
+  // Cross-System Resonance Card (Where all 3 systems agree)
+  if (report.threeSystems.crossSystemResonance?.length > 0) {
+    drawClientEditorialCard(doc, {
+      kicker: '三系統交叉印證｜紫微 × 八字 × 塔羅同時指向的核心訊息',
+      accent: COLORS.slateBlue,
+      headline: '當東方命理與西方原型說出同一件事，這就是你最該看重的人生主軸',
+      bgTint: '#F3F7FA',
+      blocks: report.threeSystems.crossSystemResonance.flatMap((item, idx) => [
+        {
+          label: `共鳴 ${idx + 1}・${item.title}`,
+          labelColor: COLORS.slateBlue,
+          text: `${item.sharedProof} ➔ 對你的意義：${item.meaningForYou}`,
+        },
+      ]),
+    });
+  }
+
+  // Personal User Manual Card
+  drawClientEditorialCard(doc, {
+    kicker: '個人使用說明書｜如何把你的天賦發揮到最大',
+    accent: COLORS.pine,
+    headline: report.selfManual.headline,
+    bgTint: '#F5FAF7',
+    blocks: [
+      {
+        label: '最值錢的天賦優勢',
+        labelColor: COLORS.green,
+        text: report.selfManual.coreTalents,
+      },
+      {
+        label: '最適合你的舞台與節奏',
+        labelColor: COLORS.pine,
+        text: report.selfManual.bestEnvironment,
+      },
+      {
+        label: '壓力下的慣性盲點',
+        labelColor: COLORS.vermilion,
+        text: report.selfManual.blindSpotPattern,
+      },
+      {
+        label: '突破瓶頸的成長心法',
+        labelColor: COLORS.gold,
+        text: report.selfManual.growthKey,
+      },
+    ],
+  });
+}
+
+function renderClientDecadalAndYearlySection(
+  doc: EditorialCanvasDoc,
+  report: ClientDeepPdfReport,
+  targetDate: string
+) {
+  doc.drawSectionHeader(
+    `大限十年戰略與 ${targetDate.slice(0, 4)} 流年攻守藍圖`,
+    '看懂目前十年主線與換軌準備，並取得今年事業、財運、感情、健康的具體執行方向'
+  );
+
+  // Decadal Strategy Card
+  drawClientEditorialCard(doc, {
+    kicker: '一、當前十年大限戰略與換軌準備',
+    accent: COLORS.inkGreen,
+    headline: report.decadalStrategy.headline,
+    bgTint: '#F4F7F5',
+    blocks: [
+      {
+        label: '這十年的核心主線任務',
+        labelColor: COLORS.inkGreen,
+        text: report.decadalStrategy.currentDecadeMission,
+      },
+      {
+        label: '當下進度的節奏建議',
+        labelColor: COLORS.gold,
+        text: report.decadalStrategy.stageStatusAdvice,
+      },
+      {
+        label: '銜接下一個大限的提前準備',
+        labelColor: COLORS.pine,
+        text: report.decadalStrategy.nextDecadePrep,
+      },
+    ],
+  });
+
+  // Yearly Overall Strategy Card
+  drawClientEditorialCard(doc, {
+    kicker: `二、${targetDate.slice(0, 4)} 今年整體攻守方針`,
+    accent: COLORS.gold,
+    headline: report.yearlyActionPlan.headline,
+    bgTint: '#FCF9F0',
+    blocks: [{ text: report.yearlyActionPlan.overallStrategy }],
+  });
+
+  // 4-Domain Deep Strategy Cards (Full-Width Stacked for Deep Readability)
+  const domains = report.yearlyActionPlan.domains ?? [];
+  domains.forEach((d) => {
+    const lightColor =
+      d.light === 'green'
+        ? COLORS.green
+        : d.light === 'red'
+          ? COLORS.red
+          : COLORS.yellow;
+    const lightText =
+      d.light === 'green'
+        ? '綠燈・順勢推進'
+        : d.light === 'red'
+          ? '紅燈・審慎避險'
+          : '黃燈・穩健調整';
+    const bgTint =
+      d.light === 'green'
+        ? '#F4FAF7'
+        : d.light === 'red'
+          ? '#FDF6F5'
+          : '#FCF9F0';
+
+    drawClientEditorialCard(doc, {
+      kicker: `今年【${d.domain}】深度策略  ·  ${lightText}（${d.statusLabel}）`,
+      accent: lightColor,
+      headline: `${d.domain}局勢：${d.statusLabel}`,
+      bgTint,
+      blocks: [
+        { label: '今年現象', labelColor: COLORS.inkGreen, text: d.situation },
+        { label: '順風機會', labelColor: COLORS.green, text: d.opportunity },
+        { label: '風險紅線', labelColor: COLORS.vermilion, text: d.riskWarning },
+        { label: '具體行動', labelColor: COLORS.slateBlue, text: d.concreteAction },
+      ],
+    });
+  });
+}
+
+function renderClientRoadmapAndChecklistSection(
+  doc: EditorialCanvasDoc,
+  report: ClientDeepPdfReport
+) {
+  doc.drawSectionHeader(
+    '未來 3～5 年行動路線圖與執行清單',
+    '依未來關鍵年份提前做好攻守節奏安排，將命盤洞見落地為具體行動'
+  );
+
+  // Roadmap Overview
+  drawClientEditorialCard(doc, {
+    kicker: '未來數年大局勢總覽',
+    accent: COLORS.slateBlue,
+    headline: report.multiYearRoadmap.headline,
+    bgTint: '#F3F7FA',
+    blocks: [{ text: report.multiYearRoadmap.summary }],
+  });
+
+  // Year-by-Year Milestone Cards
+  const milestones = report.multiYearRoadmap.milestones ?? [];
+  if (milestones.length > 0) {
+    const innerW = CONTENT_W - 48;
+    const titleFont = `700 19px ${FONT_SERIF}`;
+    const bodyFont = `400 17.5px ${FONT_SANS}`;
+
+    milestones.forEach((m) => {
+      const headLines = doc.wrapText(
+        `${m.year} 年  ｜  ${m.phaseTag}  ·  ${m.focusTheme}`,
+        innerW,
+        titleFont
+      );
+      const bodyLines = doc.wrapText(m.strategy, innerW, bodyFont);
+      const cardH = 20 + headLines.length * 29 + 8 + bodyLines.length * 27 + 20;
+
+      doc.ensureSpace(cardH + 14);
+      doc.drawCardBox(MARGIN_X, doc.y, CONTENT_W, cardH, COLORS.white, COLORS.hairline);
+
+      const ctx = doc.ctx;
+      doc.resetTextState();
+
+      // Left accent bar
+      ctx.fillStyle = COLORS.gold;
+      ctx.fillRect(MARGIN_X, doc.y, 6, cardH);
+
+      let my = doc.y + 20;
+      ctx.font = titleFont;
+      ctx.fillStyle = COLORS.inkGreen;
+      headLines.forEach((l) => {
+        ctx.fillText(l, MARGIN_X + 26, my);
+        my += 29;
+      });
+      my += 8;
+
+      ctx.font = bodyFont;
+      ctx.fillStyle = COLORS.textBody;
+      bodyLines.forEach((l) => {
+        ctx.fillText(l, MARGIN_X + 26, my);
+        my += 27;
+      });
+
+      doc.y += cardH + 14;
+    });
+
+    doc.y += 8;
+  }
+
+  // Closing Action Checklist
+  drawClientEditorialCard(doc, {
+    kicker: '帶得走的行動與覺察清單',
+    accent: COLORS.inkGreen,
+    headline: report.closingChecklist.headline,
+    bgTint: '#F4F7F5',
+    blocks: [
+      ...(report.closingChecklist.externalActions ?? []).map((act, idx) => ({
+        label: `現實行動 ${idx + 1}`,
+        labelColor: COLORS.pine,
+        text: act,
+      })),
+      ...(report.closingChecklist.internalMindset ?? []).map((mind, idx) => ({
+        label: `內在覺察 ${idx + 1}`,
+        labelColor: COLORS.gold,
+        text: mind,
+      })),
+    ],
+  });
+}
+
+/**
  * Generate and download a customizable, high-DPI multi-page Traditional Chinese PDF report using jsPDF.
  */
 export async function exportHolisticPdfReport(
@@ -2871,34 +3364,86 @@ export async function exportHolisticPdfReport(
 
   renderMasthead(editorialDoc, input);
 
-  if (sections.lifeGuidance) {
-    renderLifeGuidanceSection(editorialDoc, input);
-  }
-  if (sections.scopeFocus) {
-    renderScopeFocusSection(editorialDoc, input);
-  }
-  if (sections.chartRawData) {
-    renderZiweiSection(editorialDoc, input);
-    renderBaziSection(editorialDoc, input);
-    renderTarotSection(editorialDoc, input);
-  }
-  if (sections.tenYearTrend) {
-    renderTenYearTrendSection(editorialDoc, input);
-  }
-  if (sections.upcomingAlerts) {
-    renderUpcomingAlertsSection(editorialDoc, input);
-  }
-  if (sections.aiSummary) {
-    renderAISummarySection(editorialDoc, input);
-  }
-  if (sections.emotionalFlow) {
-    renderEmotionalFlowSection(editorialDoc, input);
-  }
-  if (sections.crossSystem) {
-    renderCrossSystemSection(editorialDoc, input);
-  }
-  if (sections.consultantNotes) {
-    renderNotesSection(editorialDoc, input.client.notes);
+  if (edition === 'handout') {
+    // Handout Edition: Narrative story flow from Self-Understanding -> Decadal & Yearly Strategy -> Future Timeline -> Emotional Rhythm & Checklist
+    if (sections.aiSummary) {
+      if (input.clientDeepReport) {
+        renderClientThreeSystemsAndSelfSection(editorialDoc, input.clientDeepReport);
+      } else {
+        renderDeterministicThreeSystemsFallback(editorialDoc, input);
+      }
+    }
+    if (sections.lifeGuidance) {
+      renderLifeGuidanceSection(editorialDoc, input);
+    }
+    if (sections.aiSummary) {
+      if (input.clientDeepReport) {
+        renderClientDecadalAndYearlySection(
+          editorialDoc,
+          input.clientDeepReport,
+          input.targetDate
+        );
+      } else if (input.aiSummary) {
+        renderAISummarySection(editorialDoc, input);
+      }
+    }
+    if (sections.scopeFocus) {
+      renderScopeFocusSection(editorialDoc, input);
+    }
+    if (sections.chartRawData) {
+      renderZiweiSection(editorialDoc, input);
+      renderBaziSection(editorialDoc, input);
+      renderTarotSection(editorialDoc, input);
+    }
+    if (sections.tenYearTrend) {
+      renderTenYearTrendSection(editorialDoc, input);
+    }
+    if (sections.aiSummary && input.clientDeepReport) {
+      renderClientRoadmapAndChecklistSection(editorialDoc, input.clientDeepReport);
+    }
+    if (sections.upcomingAlerts) {
+      renderUpcomingAlertsSection(editorialDoc, input);
+    }
+    if (sections.emotionalFlow) {
+      renderEmotionalFlowSection(editorialDoc, input);
+    }
+    if (sections.crossSystem) {
+      renderCrossSystemSection(editorialDoc, input);
+    }
+    if (sections.consultantNotes) {
+      renderNotesSection(editorialDoc, input.client.notes);
+    }
+  } else {
+    // Consultant Edition: Complete technical & analytical order preserved
+    if (sections.lifeGuidance) {
+      renderLifeGuidanceSection(editorialDoc, input);
+    }
+    if (sections.scopeFocus) {
+      renderScopeFocusSection(editorialDoc, input);
+    }
+    if (sections.chartRawData) {
+      renderZiweiSection(editorialDoc, input);
+      renderBaziSection(editorialDoc, input);
+      renderTarotSection(editorialDoc, input);
+    }
+    if (sections.tenYearTrend) {
+      renderTenYearTrendSection(editorialDoc, input);
+    }
+    if (sections.upcomingAlerts) {
+      renderUpcomingAlertsSection(editorialDoc, input);
+    }
+    if (sections.aiSummary) {
+      renderAISummarySection(editorialDoc, input);
+    }
+    if (sections.emotionalFlow) {
+      renderEmotionalFlowSection(editorialDoc, input);
+    }
+    if (sections.crossSystem) {
+      renderCrossSystemSection(editorialDoc, input);
+    }
+    if (sections.consultantNotes) {
+      renderNotesSection(editorialDoc, input.client.notes);
+    }
   }
 
   editorialDoc.finalizeFooters();

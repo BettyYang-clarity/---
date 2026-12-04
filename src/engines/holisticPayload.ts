@@ -7,6 +7,9 @@ import {
   ZiweiChartResult,
 } from '../types/holistic';
 import { getSanFangSiZhengIndices } from './ziweiEngine';
+import { calculateLifeGuidance } from './lifeGuidanceEngine';
+import { calculateTenYearTrend } from './tenYearTrendEngine';
+import { calculateUpcomingAlerts } from './upcomingAlertsEngine';
 
 export const SCOPE_LABELS: Record<HoroscopeScope, string> = {
   origin: '本命原局',
@@ -33,7 +36,8 @@ export function buildHolisticPayload(
   bazi: BaziChartResult,
   tarot: TarotChartResult,
   targetDate: string,
-  activeScope: HoroscopeScope
+  activeScope: HoroscopeScope,
+  includeFutureContext = false
 ): HolisticChartSummaryPayload {
   const mingPalace = ziwei.palaces[ziwei.mingPalaceIndex];
   const bodyPalace = ziwei.palaces[ziwei.bodyPalaceIndex];
@@ -157,5 +161,51 @@ export function buildHolisticPayload(
       yearCyclePeriod: `${tarot.currentYearCard.periodStart} 至 ${tarot.currentYearCard.periodEnd}`,
       nextSwitchDate: tarot.nextSwitchDate,
     },
+    ...(includeFutureContext
+      ? (() => {
+          const guidance = calculateLifeGuidance(
+            client,
+            ziwei,
+            bazi,
+            tarot,
+            targetDate
+          );
+          const trend = calculateTenYearTrend(client, targetDate);
+          const alerts = calculateUpcomingAlerts(client, targetDate);
+          const sp = guidance.stagePosition;
+          return {
+            futureContext: {
+              actualAge: sp.actualAge,
+              decadeProgress: `${sp.decadeTitle}（${sp.currentStage.yearRange}），目前第 ${sp.yearInDecade}/10 年（${sp.phaseLabel}），剩餘 ${sp.yearsRemaining} 年`,
+              currentDecadeTheme: sp.currentStage.plainTheme,
+              nextDecadeShift: sp.nextShiftYear
+                ? `預計 ${sp.nextShiftYear} 年（實歲 ${sp.nextShiftAge} 歲）進入下一段十年`
+                : '目前處於穩定累積階段',
+              nextDecadeTheme: sp.nextStage
+                ? `${sp.nextStage.ageRange}（${sp.nextStage.yearRange}）：${sp.nextStage.plainTheme} [${sp.nextStage.technicalLabel}]`
+                : '尚未進入下一大限換軌區間',
+              upcomingYears: trend.points.slice(0, 6).map((pt) => ({
+                year: pt.year,
+                age: pt.age,
+                ganZhi: pt.ganZhi,
+                compositeScore: pt.compositeScore,
+                ziweiYearlyPalace: `${pt.ziweiYearlyPalaceName}（${pt.ziweiYearlyMajorStars.join('、') || '空宮'}）${pt.ziweiYearlyMutagenSummary ? `｜${pt.ziweiYearlyMutagenSummary}` : ''}`,
+                baziTenStar: `${pt.baziYearTenStar}・${pt.baziYearTerrain}${pt.baziBranchRelation ? `（${pt.baziBranchRelation}）` : ''}`,
+                tarotYearCard: `${pt.tarotYearCardDisplayNumber} ${pt.tarotYearCardName}${pt.tarotRootCardName ? `（輔：${pt.tarotRootCardName}）` : ''}`,
+                turningLabel: pt.turningPoint?.label ?? null,
+                highlight: pt.highlightSummary,
+              })),
+              tenYearPeak: `${trend.peakPoint.year} 年（${trend.peakPoint.ganZhi}，綜合動能 ${trend.peakPoint.compositeScore}）：${trend.peakPoint.highlightSummary}`,
+              tenYearTrough: `${trend.troughPoint.year} 年（${trend.troughPoint.ganZhi}，綜合動能 ${trend.troughPoint.compositeScore}）：${trend.troughPoint.highlightSummary}`,
+              next90DaysHighlights: alerts.items
+                .slice(0, 4)
+                .map(
+                  (a) =>
+                    `${a.date} ${a.title}（${a.signalLabel}）：${a.summary} 建議：${a.actionTip}`
+                ),
+            },
+          };
+        })()
+      : {}),
   };
 }
