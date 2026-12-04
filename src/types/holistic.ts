@@ -763,11 +763,36 @@ export interface ZiweiRoleMirror {
   roleInterpretation: string;
 }
 
+export interface SynastryContextLens {
+  relationLabel: string;
+  focusHeadline: string;
+  keyPalaces: string[];
+  baziLens: {
+    title: string;
+    summary: string;
+    highlightPillars: string;
+    watchOut: string;
+  };
+  ziweiLens: {
+    title: string;
+    summary: string;
+    keyHits: string[];
+    watchOut: string;
+  };
+  tarotLens: {
+    title: string;
+    summary: string;
+    watchOut: string;
+  };
+  bottomLineAdvice: string;
+}
+
 export interface SynastryResult {
   relationType: SynastryRelationType;
   targetDate: string;
   clientA: ClientProfile;
   clientB: ClientProfile;
+  contextLens: SynastryContextLens;
   bazi: {
     dayMasterRelation: {
       stemA: string;

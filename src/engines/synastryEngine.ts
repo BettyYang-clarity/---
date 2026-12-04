@@ -4,6 +4,7 @@ import {
   BaziPillarInteraction,
   ClientProfile,
   FiveElement,
+  SynastryContextLens,
   SynastryRelationType,
   SynastryResult,
   SynastryTone,
@@ -800,11 +801,198 @@ export function calculateSynastry(params: {
     }
   }
 
+  // =========================================================================
+  // 4. Relation-Specific 3-System Context Lens (Distinct for each relationType)
+  // =========================================================================
+  const favA = baziA.strengthAnalysis.favorableElements;
+  const favB = baziB.strengthAnalysis.favorableElements;
+  const topElA = (Object.entries(baziA.elementCounts) as Array<[FiveElement, number]>).sort(
+    (a, b) => b[1] - a[1]
+  )[0]?.[0];
+  const topElB = (Object.entries(baziB.elementCounts) as Array<[FiveElement, number]>).sort(
+    (a, b) => b[1] - a[1]
+  )[0]?.[0];
+
+  const bHitsAFav = topElB && favA.includes(topElB);
+  const aHitsBFav = topElA && favB.includes(topElA);
+  const mutualFavNote =
+    bHitsAFav && aHitsBFav
+      ? `雙方最旺的五行正好互為彼此喜用神（${clientB.name}旺${topElB}助${clientA.name}、${clientA.name}旺${topElA}助${clientB.name}），能量互相滋養度極高。`
+      : bHitsAFav
+        ? `${clientB.name}最旺的「${topElB}」正好是${clientA.name}的喜用神，${clientB.name}在實質資源或氣場上特別能幫到${clientA.name}。`
+        : aHitsBFav
+          ? `${clientA.name}最旺的「${topElA}」正好是${clientB.name}的喜用神，${clientA.name}的出現對${clientB.name}特別具加分效果。`
+          : `雙方強項五行與彼此喜用神交集較溫和（${clientA.name}喜${favA.join('、')}，${clientB.name}喜${favB.join('、')}），相處重在分工與溝通默契而非單靠氣場硬補。`;
+
+  const RELATION_PALACE_CONFIG: Record<
+    SynastryRelationType,
+    {
+      focusHeadline: string;
+      keyPalaces: string[];
+      ziweiTitle: string;
+      baziTitle: string;
+      tarotTitle: string;
+      tarotRoleVerb: string;
+      bottomLinePrefix: string;
+    }
+  > = {
+    romantic: {
+      focusHeadline: '感情伴侶視角：聚焦日支夫妻宮、紫微夫妻／福德與親密依附節奏',
+      keyPalaces: ['夫妻', '福德', '子女', '命宮'],
+      ziweiTitle: '紫微感情焦點（夫妻・福德・子女宮）',
+      baziTitle: '八字感情焦點（日支夫妻宮・喜用互助）',
+      tarotTitle: '塔羅感情課題（親密依附與相處原型）',
+      tarotRoleVerb: '在親密關係與日常陪伴中',
+      bottomLinePrefix: '感情經營關鍵',
+    },
+    business: {
+      focusHeadline: '事業合夥視角：聚焦月柱事業宮、喜用五行互補與紫微官祿／財帛／僕役',
+      keyPalaces: ['官祿', '財帛', '僕役', '遷移'],
+      ziweiTitle: '紫微合夥焦點（官祿・財帛・僕役宮）',
+      baziTitle: '八字合夥焦點（月柱事業環境・喜用互補與財官）',
+      tarotTitle: '塔羅合夥課題（合作分工與決策風格）',
+      tarotRoleVerb: '在共同創業、專案分工與利潤分配上',
+      bottomLinePrefix: '合夥落地關鍵',
+    },
+    family: {
+      focusHeadline: '親子家人視角：聚焦年柱長輩 × 時柱子女、紫微父母／子女／田宅與界線感',
+      keyPalaces: ['父母', '子女', '田宅', '兄弟'],
+      ziweiTitle: '紫微家庭焦點（父母・子女・田宅宮）',
+      baziTitle: '八字家庭焦點（年柱根基 × 時柱晚輩與照顧模式）',
+      tarotTitle: '塔羅家庭課題（原生連結與界線成長）',
+      tarotRoleVerb: '在家庭照顧、世代溝通與情緒界線上',
+      bottomLinePrefix: '家人相處關鍵',
+    },
+    friendship: {
+      focusHeadline: '摯友知己視角：聚焦同頻共鳴、紫微僕役／遷移／福德與精神充電節奏',
+      keyPalaces: ['僕役', '遷移', '福德', '兄弟'],
+      ziweiTitle: '紫微知己焦點（僕役・遷移・福德宮）',
+      baziTitle: '八字知己焦點（日主同頻共鳴・合沖與充電節奏）',
+      tarotTitle: '塔羅知己課題（價值共鳴與同行成長）',
+      tarotRoleVerb: '在日常交流、互相支持與長期友誼中',
+      bottomLinePrefix: '友誼保鮮關鍵',
+    },
+  };
+
+  const cfg = RELATION_PALACE_CONFIG[relationType];
+  const matchesKeyPalace = (palaceName: string) =>
+    cfg.keyPalaces.some((kp) => palaceName.includes(kp));
+
+  const keyFlyingHits = [
+    ...aFliesToB
+      .filter((h) => matchesKeyPalace(h.targetPalaceName))
+      .map((h) => `${clientA.name}飛${h.starName}化${h.mutagen}入${clientB.name}「${h.targetPalaceName}」`),
+    ...bFliesToA
+      .filter((h) => matchesKeyPalace(h.targetPalaceName))
+      .map((h) => `${clientB.name}飛${h.starName}化${h.mutagen}入${clientA.name}「${h.targetPalaceName}」`),
+  ];
+
+  const keyJiHits = [
+    ...aFliesToB
+      .filter((h) => h.mutagen === '忌' && matchesKeyPalace(h.targetPalaceName))
+      .map((h) => `${clientA.name}化忌入${clientB.name}${h.targetPalaceName}`),
+    ...bFliesToA
+      .filter((h) => h.mutagen === '忌' && matchesKeyPalace(h.targetPalaceName))
+      .map((h) => `${clientB.name}化忌入${clientA.name}${h.targetPalaceName}`),
+  ];
+
+  const monthPair = pillarInteractions.find((p) => p.pairLabel.includes('月柱'));
+  const yearPair = pillarInteractions.find((p) => p.pairLabel.includes('年柱'));
+  const hourPair = pillarInteractions.find((p) => p.pairLabel.includes('時柱'));
+
+  const baziLens = (() => {
+    switch (relationType) {
+      case 'business':
+        return {
+          title: cfg.baziTitle,
+          summary: `${mutualFavNote} 日主互動為「${dayMasterRelation.relationLabel}」，${monthPair ? `雙方事業宮（月柱）呈現「${monthPair.relationLabel}」：${monthPair.explanation}` : '雙方月柱事業環境無劇烈沖剋，適合依專長明確切分權責。'}`,
+          highlightPillars: monthPair
+            ? `月柱（事業環境）：${monthPair.pillarA} × ${monthPair.pillarB}（${monthPair.relationLabel}）`
+            : `五行互補：${bSupplementsA.length || aSupplementsB.length ? `${clientB.name}補${bSupplementsA.join('、') || '無'} / ${clientA.name}補${aSupplementsB.join('、') || '無'}` : '五行結構相近，分工重在職能區隔'}`,
+          watchOut:
+            dayMasterRelation.relationLabel.includes('比') || dayMasterRelation.relationLabel.includes('同')
+              ? '同五行合作容易理念一致但也易在決策主導權或分潤上重疊，務必白紙黑字訂好股權與拍板權。'
+              : sharedMissingElements.length > 0
+                ? `雙方共同缺少「${sharedMissingElements.join('、')}」，商業佈局上容易一起忽略該面向的風控或資源，建議找外部顧問補強。`
+                : '合作初期應先對齊風險承受度與現金流節奏，避免一人急衝、一人觀望造成內耗。',
+        };
+      case 'family':
+        return {
+          title: cfg.baziTitle,
+          summary: `${mutualFavNote} ${yearPair ? `年柱（原生根基）見「${yearPair.relationLabel}」；` : ''}${hourPair ? `時柱（晚輩互動）見「${hourPair.relationLabel}」。` : '年時柱互動相對溫和，'}相處重點在於把關心轉化為尊重彼此獨立空間的支持。`,
+          highlightPillars:
+            [
+              yearPair ? `年柱：${yearPair.relationLabel}` : '',
+              hourPair ? `時柱：${hourPair.relationLabel}` : '',
+            ]
+              .filter(Boolean)
+              .join(' · ') || `日主互動：${dayMasterRelation.relationLabel}（${baziA.dayMaster.stem} × ${baziB.dayMaster.stem}）`,
+          watchOut:
+            dayBranchCheck.tone === 'caution'
+              ? `日常起居容易因生活習慣不同產生摩擦（日支${dayBranchCheck.label}），多用「商量」取代「為你好」的指令語氣。`
+              : '家人之間最容易因太熟而省略界線，遇到重大選擇時先傾聽對方真實意願，再給建議。',
+        };
+      case 'friendship':
+        return {
+          title: cfg.baziTitle,
+          summary: `${mutualFavNote} 雙方日主為「${dayMasterRelation.relationLabel}」，${dayBranchCheck.tone === 'harmony' ? `私下相處默契佳（日支${dayBranchCheck.label}），聊天很容易互相充電。` : `個性與步調各有特色（日支${dayBranchCheck.label}），反而能替彼此帶來不同視角的啟發。`}`,
+          highlightPillars: `日主「${dayMasterRelation.relationLabel}」 · 貴人連結 ${noblemanLinks.length} 組`,
+          watchOut:
+            noblemanLinks.length === 0 && dayBranchCheck.tone === 'caution'
+              ? '相處頻率不宜過度密集，保持「有事相挺、平時各自精彩」的鬆弛感友誼更長久。'
+              : '避免把朋友當成單向情緒垃圾桶，維持雙向交流與界線，這段友誼會是長期寶貴的支持網。',
+        };
+      case 'romantic':
+      default:
+        return {
+          title: cfg.baziTitle,
+          summary: `夫妻宮（日支）呈現「${dayBranchCheck.label}」：${dayBranchCheck.detail} ${mutualFavNote}`,
+          highlightPillars: `日支（夫妻宮）：${dayA.branch} × ${dayB.branch}（${dayBranchCheck.label}） · 日主「${dayMasterRelation.relationLabel}」`,
+          watchOut:
+            dayBranchCheck.tone === 'caution'
+              ? `夫妻宮見「${dayBranchCheck.label}」，越親密越容易在生活細節或安全感上拉扯，吵架時先暫停冷靜 20 分鐘再談事實。`
+              : '感情穩健時更要刻意經營儀式感與深度對話，別讓日常瑣事把原本的好默契磨成理所當然。',
+        };
+    }
+  })();
+
+  const ziweiLens = {
+    title: cfg.ziweiTitle,
+    summary: `依「${SYNASTRY_RELATION_LABELS[relationType]}」視角，核心檢視【${cfg.keyPalaces.join('・')}】宮位。${clientA.name}落入${clientB.name}的「${aInB.landsInTargetPalace}」（${aInB.roleInterpretation}）；${clientB.name}落入${clientA.name}的「${bInA.landsInTargetPalace}」（${bInA.roleInterpretation}）。`,
+    keyHits:
+      keyFlyingHits.length > 0
+        ? keyFlyingHits
+        : [`命干飛星未直接重擊核心四宮，互動能量主要透過「${aInB.landsInTargetPalace}／${bInA.landsInTargetPalace}」日常角色發揮。`],
+    watchOut:
+      keyJiHits.length > 0
+        ? `核心宮位見飛忌引動（${keyJiHits.join('、')}），代表在「${SYNASTRY_RELATION_LABELS[relationType]}」中最容易過度在意或控制對方，宜主動放寬標準、把期待講明。`
+        : `雙方星曜原型為「${archA.group} × ${archB.group}」，注意別用自己的步調強求對方同步。`,
+  };
+
+  const tarotLens = {
+    title: cfg.tarotTitle,
+    summary: `${cfg.tarotRoleVerb}，你們的合盤主題牌「${compositeCard.displayNumber} ${compositeCard.name}」展現為：${compositeCard.lightSide} 共同課題是：${compositeCard.growthLesson}`,
+    watchOut: `${cfg.tarotRoleVerb}最需警覺的陰影循環：${compositeCard.shadowSide}`,
+  };
+
+  const bottomLineAdvice = `${cfg.bottomLinePrefix}：善用「${compositeCard.name}」的${compositeCard.keywords.slice(0, 2).join('與')}，對齊${clientA.name}落${aInB.landsInTargetPalace}、${clientB.name}落${bInA.landsInTargetPalace}的角色分工，${keyJiHits.length > 0 ? '並針對飛忌宮位提早建立溝通協議。' : '就能把三系統的互補優勢真正轉化為長期穩定關係。'}`;
+
+  const contextLens: SynastryContextLens = {
+    relationLabel: SYNASTRY_RELATION_LABELS[relationType],
+    focusHeadline: cfg.focusHeadline,
+    keyPalaces: cfg.keyPalaces,
+    baziLens,
+    ziweiLens,
+    tarotLens,
+    bottomLineAdvice,
+  };
+
   return {
     relationType,
     targetDate,
     clientA,
     clientB,
+    contextLens,
     bazi: {
       dayMasterRelation,
       dayBranchRelation: {

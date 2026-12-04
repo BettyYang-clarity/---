@@ -482,6 +482,38 @@ export async function exportSynastryPdfReport(
   }
 
   // =========================================================================
+  // Section 0: Relation-Specific 3-System Context Lens
+  // =========================================================================
+  doc.drawEditorialCard({
+    kicker: `專屬關係焦點 · ${synastry.contextLens.relationLabel}（核心宮位：${synastry.contextLens.keyPalaces.join('・')}）`,
+    accent: COLORS.slateBlue,
+    headline: synastry.contextLens.focusHeadline,
+    bgTint: '#F3F7FA',
+    blocks: [
+      {
+        label: synastry.contextLens.baziLens.title,
+        labelColor: COLORS.pine,
+        text: `${synastry.contextLens.baziLens.summary} 留意：${synastry.contextLens.baziLens.watchOut}`,
+      },
+      {
+        label: synastry.contextLens.ziweiLens.title,
+        labelColor: COLORS.inkGreen,
+        text: `${synastry.contextLens.ziweiLens.summary} 留意：${synastry.contextLens.ziweiLens.watchOut}`,
+      },
+      {
+        label: synastry.contextLens.tarotLens.title,
+        labelColor: COLORS.gold,
+        text: `${synastry.contextLens.tarotLens.summary} 留意：${synastry.contextLens.tarotLens.watchOut}`,
+      },
+      {
+        label: '一句話相處總結',
+        labelColor: COLORS.slateBlue,
+        text: synastry.contextLens.bottomLineAdvice,
+      },
+    ],
+  });
+
+  // =========================================================================
   // Section 1: AI Deep Synastry Synthesis (if available, put right up front!)
   // =========================================================================
   if (aiAnalysis) {

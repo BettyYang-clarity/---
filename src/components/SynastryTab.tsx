@@ -90,6 +90,7 @@ export const SynastryTab: React.FC<SynastryTabProps> = ({
   const [aiError, setAiError] = useState<string | null>(null);
   const [copiedSummary, setCopiedSummary] = useState(false);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
+  const [relationQuestion, setRelationQuestion] = useState('');
 
   // When user clicks a different client in the left sidebar, sync Client A cleanly
   useEffect(() => {
@@ -229,6 +230,7 @@ export const SynastryTab: React.FC<SynastryTabProps> = ({
         birthDate: synastry.clientB.birthDate,
         birthTime: synastry.clientB.birthTime,
       },
+      contextLens: synastry.contextLens,
       bazi: synastry.bazi,
       ziwei: synastry.ziwei,
       tarot: {
@@ -255,7 +257,10 @@ export const SynastryTab: React.FC<SynastryTabProps> = ({
       const res = await fetch('/api/reading/synastry', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ synastryPayload }),
+        body: JSON.stringify({
+          synastryPayload,
+          relationQuestion: relationQuestion.trim() || undefined,
+        }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.analysis) {
@@ -536,10 +541,116 @@ export const SynastryTab: React.FC<SynastryTabProps> = ({
             {RELATION_OPTIONS.find((r) => r.id === relationType)?.hint}
           </span>
         </div>
+
+        {/* Optional Specific Relation Context / Question for AI & PDF */}
+        <div className="mt-3 border-t border-[#F0EAE0] pt-3">
+          <label
+            htmlFor="synastry-relation-question"
+            className="block text-[11.5px] font-medium text-[#4A5853]"
+          >
+            本次關係背景或特別想問的問題（選填，將帶入 AI 合盤解析與合盤 PDF）
+          </label>
+          <input
+            id="synastry-relation-question"
+            type="text"
+            maxLength={400}
+            value={relationQuestion}
+            onChange={(e) => setRelationQuestion(e.target.value)}
+            placeholder={
+              relationType === 'business'
+                ? '例：準備一起合開工作室，想了解權責分工與金錢合作的風險點…'
+                : relationType === 'family'
+                  ? '例：最近在教養／重大決定上容易有代溝，想知道怎麼溝通最有效…'
+                  : relationType === 'friendship'
+                    ? '例：認識很久的朋友，想了解我們最適合的合作或相處模式…'
+                    : '例：目前交往一年，想評估長期磨合、金錢觀與今年感情推進節奏…'
+            }
+            className="mt-1 w-full rounded-md border border-[#DDD6C7] bg-[#FAF8F3] px-3 py-1.5 text-xs text-[#152924] placeholder:text-[#96A29D] focus:border-[#152924] focus:bg-white focus:outline-none"
+          />
+        </div>
       </section>
 
       {synastry && (
         <>
+          {/* 00. Relation-Specific 3-System Context Lens (Changes visibly per relationType) */}
+          <section className="rounded-lg border border-[#152924]/20 bg-white p-5 space-y-4">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#ECE6DA] pb-3">
+              <div>
+                <div className="text-[11px] font-semibold text-[#8C6830]">
+                  當前關係情境焦點 · {synastry.contextLens.relationLabel}
+                </div>
+                <h2 className="mt-0.5 font-serif text-base font-bold text-[#152924]">
+                  {synastry.contextLens.focusHeadline}
+                </h2>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                <span className="text-[#6B7974]">本情境核心宮位：</span>
+                {synastry.contextLens.keyPalaces.map((p) => (
+                  <span
+                    key={p}
+                    className="rounded bg-[#EFEBE2] px-2 py-0.5 font-medium text-[#152924]"
+                  >
+                    {p}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+              <div className="rounded-md border border-[#E5DEC9] bg-[#F5FAF7] p-3.5 space-y-2">
+                <div className="text-xs font-bold text-[#2B5B4C]">
+                  {synastry.contextLens.baziLens.title}
+                </div>
+                <div className="font-mono text-[11px] text-[#52605B]">
+                  {synastry.contextLens.baziLens.highlightPillars}
+                </div>
+                <p className="text-xs leading-relaxed text-[#25332E]">
+                  {synastry.contextLens.baziLens.summary}
+                </p>
+                <p className="border-t border-[#2B5B4C]/15 pt-2 text-[11.5px] leading-relaxed text-[#A63A2B]">
+                  <span className="font-semibold">留意：</span>
+                  {synastry.contextLens.baziLens.watchOut}
+                </p>
+              </div>
+
+              <div className="rounded-md border border-[#E5DEC9] bg-[#FAF8F3] p-3.5 space-y-2">
+                <div className="text-xs font-bold text-[#152924]">
+                  {synastry.contextLens.ziweiLens.title}
+                </div>
+                <p className="text-xs leading-relaxed text-[#25332E]">
+                  {synastry.contextLens.ziweiLens.summary}
+                </p>
+                <div className="space-y-1 text-[11px] text-[#3F4D48]">
+                  {synastry.contextLens.ziweiLens.keyHits.slice(0, 3).map((hit, idx) => (
+                    <div key={idx}>• {hit}</div>
+                  ))}
+                </div>
+                <p className="border-t border-[#152924]/15 pt-2 text-[11.5px] leading-relaxed text-[#A63A2B]">
+                  <span className="font-semibold">留意：</span>
+                  {synastry.contextLens.ziweiLens.watchOut}
+                </p>
+              </div>
+
+              <div className="rounded-md border border-[#E5DEC9] bg-[#FCF9F0] p-3.5 space-y-2">
+                <div className="text-xs font-bold text-[#8C6830]">
+                  {synastry.contextLens.tarotLens.title}
+                </div>
+                <p className="text-xs leading-relaxed text-[#25332E]">
+                  {synastry.contextLens.tarotLens.summary}
+                </p>
+                <p className="border-t border-[#8C6830]/20 pt-2 text-[11.5px] leading-relaxed text-[#A63A2B]">
+                  <span className="font-semibold">留意：</span>
+                  {synastry.contextLens.tarotLens.watchOut}
+                </p>
+              </div>
+            </div>
+
+            <div className="rounded-md border border-[#DDD6C7] bg-[#152924] px-4 py-2.5 text-xs leading-relaxed text-[#FAF8F3]">
+              <span className="font-semibold text-[#C9A861]">一句話相處總結：</span>
+              {synastry.contextLens.bottomLineAdvice}
+            </div>
+          </section>
+
           {/* 01. 子平八字合盤 */}
           <section className="rounded-lg border border-[#DDD6C7] bg-white p-5 space-y-5">
             <div className="border-b border-[#ECE6DA] pb-3">
