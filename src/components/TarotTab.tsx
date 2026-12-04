@@ -312,6 +312,53 @@ export const TarotTab: React.FC<TarotTabProps> = ({
         </button>
       </section>
 
+      {/* Personal Month Card Strip (Mary K. Greer: Year Raw + Target Month) */}
+      <section className="rounded-lg border border-[#DDD6C7] bg-[#FAF8F3] p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <TarotTotemSvg
+              arcanaNumber={tarot.currentMonthCard.card.number}
+              className="h-14 w-14 shrink-0 text-[#2B5B4C]"
+            />
+            <div>
+              <div className="text-[11px] font-semibold text-[#2B5B4C]">
+                個人流月牌（{tarot.currentMonthCard.year} 年 {tarot.currentMonthCard.month} 月）·{' '}
+                <span className="font-mono font-normal text-[#6B7974]">
+                  {tarot.currentMonthCard.formula}
+                </span>
+              </div>
+              <div className="mt-0.5 font-serif text-base font-bold text-[#152924]">
+                {tarot.currentMonthCard.card.displayNumber} {tarot.currentMonthCard.card.name}
+                <span className="ml-2 text-xs font-normal text-[#6B7974]">
+                  {tarot.currentMonthCard.card.englishName}
+                </span>
+                {tarot.currentMonthCard.rootCard && (
+                  <span className="ml-2 text-xs font-medium text-[#8C6830]">
+                    （輔助根數：{tarot.currentMonthCard.rootCard.name}）
+                  </span>
+                )}
+              </div>
+              <p className="mt-1 text-xs leading-relaxed text-[#4C5A55]">
+                {tarot.currentMonthCard.card.essence}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() =>
+              selectCard(
+                `個人流月牌（${tarot.currentMonthCard.year}/${tarot.currentMonthCard.month}）`,
+                tarot.currentMonthCard.card
+              )
+            }
+            className="rounded border border-[#D4CCB9] bg-white px-3 py-1.5 text-xs font-medium text-[#152924] transition-colors hover:bg-[#EFEAE0] whitespace-nowrap"
+          >
+            檢視流月牌詳解
+          </button>
+        </div>
+      </section>
+
       {/* Selected Card Deep Archetype Inspector */}
       <section className="rounded-lg border border-[#DDD6C7] bg-white p-5">
         <div className="flex flex-col gap-5 md:flex-row md:items-start">

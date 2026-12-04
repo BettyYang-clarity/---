@@ -30,6 +30,23 @@ function formatStarList(
   });
 }
 
+function formatPalaceMajors(p: {
+  majorStars: Array<{ name: string; brightness?: string; mutagen?: string }>;
+  isEmptyPalace?: boolean;
+  borrowedMajorStars?: Array<{ name: string; brightness?: string; mutagen?: string }>;
+  borrowedFromPalaceName?: string;
+}): string[] {
+  if (p.majorStars.length > 0) {
+    return formatStarList(p.majorStars);
+  }
+  if (p.borrowedMajorStars && p.borrowedMajorStars.length > 0) {
+    return [
+      `空宮借對宮${p.borrowedFromPalaceName ?? ''}：${formatStarList(p.borrowedMajorStars).join('、')}`,
+    ];
+  }
+  return ['空宮'];
+}
+
 export function buildHolisticPayload(
   client: ClientProfile,
   ziwei: ZiweiChartResult,
@@ -46,7 +63,7 @@ export function buildHolisticPayload(
   const sanFangIndices = [sf.self, sf.opposite, sf.triadA, sf.triadB];
   const sanFangSiZhengSummary = sanFangIndices.map((idx) => {
     const p = ziwei.palaces[idx];
-    const majors = formatStarList(p.majorStars).join('、') || '空宮借對宮';
+    const majors = formatPalaceMajors(p).join('、');
     const minors = p.minorStars.map((s) => s.name).join('、');
     return `${p.name}(${p.heavenlyStem}${p.earthlyBranch})：主星[${majors}]${
       minors ? ` 輔星[${minors}]` : ''
@@ -64,7 +81,7 @@ export function buildHolisticPayload(
       return {
         name: p.name,
         ganZhi: `${p.heavenlyStem}${p.earthlyBranch}`,
-        majorStars: formatStarList(p.majorStars),
+        majorStars: formatPalaceMajors(p),
         mutagens,
       };
     });
@@ -108,20 +125,20 @@ export function buildHolisticPayload(
       bodyLord: ziwei.bodyLord,
       mingPalace: {
         ganZhi: `${mingPalace.heavenlyStem}${mingPalace.earthlyBranch}`,
-        majorStars: formatStarList(mingPalace.majorStars),
+        majorStars: formatPalaceMajors(mingPalace),
         minorStars: mingPalace.minorStars.map((s) => s.name),
         sanFangSiZhengSummary,
       },
       bodyPalace: {
         name: bodyPalace.name,
         ganZhi: `${bodyPalace.heavenlyStem}${bodyPalace.earthlyBranch}`,
-        majorStars: formatStarList(bodyPalace.majorStars),
+        majorStars: formatPalaceMajors(bodyPalace),
       },
       keyPalaces,
       mutagenTable: ziwei.mutagenTable,
-      currentDecadal: `大限命宮落本命${decPalace.name}(${ziwei.activeDecadalInfo.ganZhi}，${ziwei.activeDecadalInfo.range[0]}-${ziwei.activeDecadalInfo.range[1]}歲)，主星：${formatStarList(decPalace.majorStars).join('、') || '空宮'}`,
-      currentYearly: `流年命宮落本命${yrPalace.name}(${ziwei.activeYearlyInfo.ganZhi})，主星：${formatStarList(yrPalace.majorStars).join('、') || '空宮'}`,
-      currentMonthly: `流月命宮落本命${moPalace.name}(${ziwei.activeMonthlyInfo.ganZhi})`,
+      currentDecadal: `大限命宮落本命${decPalace.name}(${ziwei.activeDecadalInfo.ganZhi}，${ziwei.activeDecadalInfo.range[0]}-${ziwei.activeDecadalInfo.range[1]}歲)，主星：${formatPalaceMajors(decPalace).join('、')}`,
+      currentYearly: `流年命宮落本命${yrPalace.name}(${ziwei.activeYearlyInfo.ganZhi})，主星：${formatPalaceMajors(yrPalace).join('、')}`,
+      currentMonthly: `流月命宮落本命${moPalace.name}(${ziwei.activeMonthlyInfo.ganZhi})，主星：${formatPalaceMajors(moPalace).join('、')}`,
       currentDaily: `流日命宮落本命${dyPalace.name}(${ziwei.activeDailyInfo.ganZhi})`,
     },
     bazi: {
@@ -129,6 +146,13 @@ export function buildHolisticPayload(
       dayMaster: `${bazi.dayMaster.stem}（${bazi.dayMaster.yinYang}${bazi.dayMaster.element}）`,
       dayKongWang: bazi.dayKongWang,
       elementCounts: bazi.elementCounts,
+      strengthVerdict: `${bazi.strengthAnalysis.verdict}（生扶 ${bazi.strengthAnalysis.supportScore}% / 剋洩耗 ${bazi.strengthAnalysis.drainScore}%）`,
+      favorableElements: bazi.strengthAnalysis.favorableElements,
+      unfavorableElements: bazi.strengthAnalysis.unfavorableElements,
+      strengthRationale: `${bazi.strengthAnalysis.rationale} ${bazi.strengthAnalysis.climateNote}`,
+      natalInteractions: bazi.natalInteractions.map(
+        (it) => `${it.kind}・${it.label}（${it.pillars}）`
+      ),
       pillarDetails: bazi.pillars.map((p) => ({
         label: p.label,
         ganZhi: `${p.stem}${p.branch}`,
@@ -158,6 +182,7 @@ export function buildHolisticPayload(
       currentYearRootCard: tarot.currentYearCard.rootCard
         ? `${tarot.currentYearCard.rootCard.displayNumber} ${tarot.currentYearCard.rootCard.name}`
         : null,
+      currentMonthCard: `${tarot.currentMonthCard.month}月流月牌：${tarot.currentMonthCard.card.displayNumber} ${tarot.currentMonthCard.card.name}（${tarot.currentMonthCard.formula}）`,
       yearCyclePeriod: `${tarot.currentYearCard.periodStart} 至 ${tarot.currentYearCard.periodEnd}`,
       nextSwitchDate: tarot.nextSwitchDate,
     },

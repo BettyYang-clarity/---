@@ -52,6 +52,15 @@ export interface TarotYearEntry {
   isCurrent: boolean;
 }
 
+export interface TarotMonthEntry {
+  year: number;
+  month: number;
+  rawNumber: number; // 1..22
+  formula: string; // e.g., "流年 14 + 12月 = 26 → 8"
+  card: TarotArcanaInfo;
+  rootCard: TarotArcanaInfo | null;
+}
+
 export interface TarotChartResult {
   birthSum: number;
   birthSumFormula: string;
@@ -64,6 +73,7 @@ export interface TarotChartResult {
   constellation: TarotConstellation;
   shadowCards: TarotArcanaInfo[];
   currentYearCard: TarotYearEntry;
+  currentMonthCard: TarotMonthEntry;
   nextSwitchDate: string; // YYYY-MM-DD
   yearTrajectory: TarotYearEntry[]; // 5-year span around current cycleYear
 }
@@ -156,6 +166,27 @@ export interface BaziTargetFlow {
   dayPillar: BaziFlowPillar;
 }
 
+export type BaziStrengthVerdict = '偏旺' | '中和偏旺' | '中和' | '中和偏弱' | '偏弱';
+
+export interface BaziStrengthAnalysis {
+  verdict: BaziStrengthVerdict;
+  supportScore: number; // 0..100 生扶力量佔比（印梟 + 比劫）
+  drainScore: number; // 0..100 剋洩耗力量佔比（食傷 + 財星 + 官殺）
+  monthCommandRelation: string; // e.g., "得令（月支本氣生扶日主）" / "失令（月支本氣剋洩日主）"
+  favorableElements: FiveElement[]; // 喜用神五行（依優先序）
+  unfavorableElements: FiveElement[]; // 忌神五行
+  climateNote: string; // 寒暖燥濕調候簡評
+  rationale: string; // 完整可驗證推導說明
+}
+
+export interface BaziNatalInteraction {
+  kind: '天干五合' | '地支六合' | '地支三合' | '地支六沖' | '地支相刑' | '地支六害';
+  label: string; // e.g., "甲己合土" / "子午沖" / "申子辰三合水局"
+  pillars: string; // e.g., "年柱 × 日柱"
+  tone: 'harmony' | 'clash' | 'caution';
+  summary: string;
+}
+
 export interface BaziChartResult {
   pillars: BaziPillar[]; // Ordered: 時柱, 日柱, 月柱, 年柱
   dayMaster: {
@@ -165,6 +196,8 @@ export interface BaziChartResult {
   };
   dayKongWang: string;
   elementCounts: Record<FiveElement, number>;
+  strengthAnalysis: BaziStrengthAnalysis;
+  natalInteractions: BaziNatalInteraction[];
   startAgeDescription: string;
   isForward: boolean;
   decadeFortunes: BaziDecadeFortune[];
@@ -195,6 +228,9 @@ export interface ZiweiPalaceData {
   heavenlyStem: string;
   earthlyBranch: string;
   majorStars: ZiweiStarItem[];
+  isEmptyPalace: boolean;
+  borrowedMajorStars: ZiweiStarItem[];
+  borrowedFromPalaceName?: string;
   minorStars: ZiweiStarItem[];
   adjectiveStars: ZiweiStarItem[];
   changsheng12: string;
@@ -309,6 +345,11 @@ export interface HolisticChartSummaryPayload {
     dayMaster: string;
     dayKongWang: string;
     elementCounts: Record<FiveElement, number>;
+    strengthVerdict?: string;
+    favorableElements?: FiveElement[];
+    unfavorableElements?: FiveElement[];
+    strengthRationale?: string;
+    natalInteractions?: string[];
     pillarDetails: Array<{
       label: string;
       ganZhi: string;
@@ -334,6 +375,7 @@ export interface HolisticChartSummaryPayload {
     shadowCards: string[];
     currentYearCard: string;
     currentYearRootCard: string | null;
+    currentMonthCard?: string;
     yearCyclePeriod: string;
     nextSwitchDate: string;
   };

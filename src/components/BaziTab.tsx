@@ -487,6 +487,120 @@ export const BaziTab: React.FC<BaziTabProps> = ({
         </div>
       </section>
 
+      {/* Strength, Favorable/Unfavorable Elements & Natal Interactions */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <section className="rounded-lg border border-[#DDD6C7] bg-white p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-serif text-sm font-semibold text-[#152924]">
+              日主身強弱與扶抑喜用神
+            </h3>
+            <span className="rounded bg-[#152924] px-2 py-0.5 text-[11px] font-semibold text-[#FAF8F3]">
+              {bazi.strengthAnalysis.verdict}（生扶 {bazi.strengthAnalysis.supportScore}%）
+            </span>
+          </div>
+
+          <div className="mt-3">
+            <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-[#EFEAE0]">
+              <div
+                className="bg-[#2B5B4C] transition-all"
+                style={{ width: `${bazi.strengthAnalysis.supportScore}%` }}
+                title={`生扶力量 ${bazi.strengthAnalysis.supportScore}%`}
+              />
+              <div
+                className="bg-[#B88B4A] transition-all"
+                style={{ width: `${bazi.strengthAnalysis.drainScore}%` }}
+                title={`剋洩耗力量 ${bazi.strengthAnalysis.drainScore}%`}
+              />
+            </div>
+            <div className="mt-1 flex justify-between font-mono text-[11px] text-[#6B7974] tabular-nums">
+              <span>印比生扶 {bazi.strengthAnalysis.supportScore}%</span>
+              <span>食財官剋洩耗 {bazi.strengthAnalysis.drainScore}%</span>
+            </div>
+          </div>
+
+          <div className="mt-3 flex flex-wrap items-center gap-3 text-xs">
+            <div className="flex items-center gap-1.5">
+              <span className="font-semibold text-[#1E6B4B]">喜用五行：</span>
+              {bazi.strengthAnalysis.favorableElements.map((el) => (
+                <span
+                  key={`fav-${el}`}
+                  className={`rounded border border-[#1E6B4B]/25 bg-[#F4FAF7] px-2 py-0.5 font-serif font-semibold ${ELEMENT_TEXT_COLORS[el]}`}
+                >
+                  {el}
+                </span>
+              ))}
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="font-semibold text-[#A63A2B]">忌神五行：</span>
+              {bazi.strengthAnalysis.unfavorableElements.map((el) => (
+                <span
+                  key={`unfav-${el}`}
+                  className={`rounded border border-[#A63A2B]/25 bg-[#FDF6F5] px-2 py-0.5 font-serif font-semibold ${ELEMENT_TEXT_COLORS[el]}`}
+                >
+                  {el}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <p className="mt-2.5 text-xs leading-relaxed text-[#4C5A55]">
+            {bazi.strengthAnalysis.rationale}
+          </p>
+          <p className="mt-1 text-[11.5px] leading-relaxed text-[#6B7974]">
+            調候參考：{bazi.strengthAnalysis.climateNote}
+          </p>
+        </section>
+
+        <section className="rounded-lg border border-[#DDD6C7] bg-white p-4">
+          <div className="flex items-center justify-between">
+            <h3 className="font-serif text-sm font-semibold text-[#152924]">
+              原局四柱刑沖合害結構
+            </h3>
+            <span className="font-mono text-[11px] text-[#6B7974] tabular-nums">
+              共 {bazi.natalInteractions.length} 組互動
+            </span>
+          </div>
+
+          {bazi.natalInteractions.length === 0 ? (
+            <p className="mt-3 text-xs leading-relaxed text-[#6B7974]">
+              原局四柱天干地支未見明顯五合、六合、三合或刑沖害結構，氣場運作相對平穩單純。
+            </p>
+          ) : (
+            <div className="mt-3 space-y-2 max-h-48 overflow-y-auto pr-1">
+              {bazi.natalInteractions.map((it) => (
+                <div
+                  key={`${it.kind}-${it.label}-${it.pillars}`}
+                  className="rounded border border-[#ECE6DA] bg-[#FAF8F3] px-3 py-2 text-xs"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <span className="font-semibold text-[#152924]">
+                      <span
+                        className={
+                          it.tone === 'harmony'
+                            ? 'text-[#1E6B4B]'
+                            : it.tone === 'clash'
+                              ? 'text-[#A63A2B]'
+                              : 'text-[#8C6830]'
+                        }
+                      >
+                        [{it.kind}]
+                      </span>{' '}
+                      {it.label}
+                    </span>
+                    <span className="font-mono text-[11px] text-[#6B7974]">
+                      {it.pillars}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-[11.5px] leading-relaxed text-[#4C5A55]">
+                    {it.summary}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+
       {/* Five Elements Distribution & Interactive Target Flow Switcher */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <section className="rounded-lg border border-[#DDD6C7] bg-white p-4">

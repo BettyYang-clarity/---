@@ -4,8 +4,11 @@ import {
   BaziDecadeFortune,
   BaziFlowPillar,
   BaziHiddenStem,
+  BaziNatalInteraction,
   BaziPillar,
   BaziShenShaItem,
+  BaziStrengthAnalysis,
+  BaziStrengthVerdict,
   BaziYearlyFortune,
   FiveElement,
   GenderType,
@@ -613,6 +616,355 @@ export function calculateBaziChart(
     });
   }
 
+const GENERATES: Record<FiveElement, FiveElement> = {
+  木: '火',
+  火: '土',
+  土: '金',
+  金: '水',
+  水: '木',
+};
+
+const GENERATED_BY: Record<FiveElement, FiveElement> = {
+  木: '水',
+  火: '木',
+  土: '火',
+  金: '土',
+  水: '金',
+};
+
+const CONTROLS: Record<FiveElement, FiveElement> = {
+  木: '土',
+  火: '金',
+  土: '水',
+  金: '木',
+  水: '火',
+};
+
+const CONTROLLED_BY: Record<FiveElement, FiveElement> = {
+  木: '金',
+  火: '水',
+  土: '木',
+  金: '火',
+  水: '土',
+};
+
+const STEM_COMBINATIONS: Array<[string, string, string]> = [
+  ['甲', '己', '甲己合土（中正之合）'],
+  ['乙', '庚', '乙庚合金（仁義之合）'],
+  ['丙', '辛', '丙辛合水（威制之合）'],
+  ['丁', '壬', '丁壬合木（淫匿／情義之合）'],
+  ['戊', '癸', '戊癸合火（無情／老少之合）'],
+];
+
+const BRANCH_SIX_HARMONY: Array<[string, string, string]> = [
+  ['子', '丑', '子丑合土'],
+  ['寅', '亥', '寅亥合木'],
+  ['卯', '戌', '卯戌合火'],
+  ['辰', '酉', '辰酉合金'],
+  ['巳', '申', '巳申合水'],
+  ['午', '未', '午未合土'],
+];
+
+const BRANCH_SIX_CLASH: Array<[string, string, string]> = [
+  ['子', '午', '子午相沖'],
+  ['丑', '未', '丑未相沖'],
+  ['寅', '申', '寅申相沖'],
+  ['卯', '酉', '卯酉相沖'],
+  ['辰', '戌', '辰戌相沖'],
+  ['巳', '亥', '巳亥相沖'],
+];
+
+const BRANCH_SIX_HARM: Array<[string, string, string]> = [
+  ['子', '未', '子未相害'],
+  ['丑', '午', '丑午相害'],
+  ['寅', '巳', '寅巳相害'],
+  ['卯', '辰', '卯辰相害'],
+  ['申', '亥', '申亥相害'],
+  ['酉', '戌', '酉戌相害'],
+];
+
+const BRANCH_THREE_HARMONY: Array<{ branches: [string, string, string]; label: string }> = [
+  { branches: ['申', '子', '辰'], label: '申子辰三合水局' },
+  { branches: ['亥', '卯', '未'], label: '亥卯未三合木局' },
+  { branches: ['寅', '午', '戌'], label: '寅午戌三合火局' },
+  { branches: ['巳', '酉', '丑'], label: '巳酉丑三合金局' },
+];
+
+function computeBaziStrength(
+  pillars: BaziPillar[],
+  dayMasterElement: FiveElement,
+  elementCounts: Record<FiveElement, number>
+): BaziStrengthAnalysis {
+  const yearP = pillars.find((p) => p.label === '年柱')!;
+  const monthP = pillars.find((p) => p.label === '月柱')!;
+  const dayP = pillars.find((p) => p.label === '日柱')!;
+  const hourP = pillars.find((p) => p.label === '時柱')!;
+
+  const resourceEl = GENERATED_BY[dayMasterElement]; // 印梟
+  const outputEl = GENERATES[dayMasterElement]; // 食傷
+  const wealthEl = CONTROLS[dayMasterElement]; // 財星
+  const officerEl = CONTROLLED_BY[dayMasterElement]; // 官殺
+
+  const isSupport = (el: FiveElement) =>
+    el === dayMasterElement || el === resourceEl;
+
+  const distributeBranchWeight = (
+    hidden: BaziHiddenStem[],
+    weights: [number] | [number, number] | [number, number, number]
+  ): number => {
+    if (hidden.length === 0) return 0;
+    let pts = 0;
+    if (hidden.length === 1) {
+      const total = weights.reduce((a, b) => a + b, 0);
+      if (isSupport(hidden[0].element)) pts += total;
+    } else if (hidden.length === 2) {
+      const total = weights.reduce((a, b) => a + b, 0);
+      const w0 = Math.round(total * 0.72);
+      const w1 = total - w0;
+      if (isSupport(hidden[0].element)) pts += w0;
+      if (isSupport(hidden[1].element)) pts += w1;
+    } else {
+      hidden.slice(0, 3).forEach((h, idx) => {
+        if (isSupport(h.element)) pts += weights[idx] ?? 0;
+      });
+    }
+    return pts;
+  };
+
+  let support = 0;
+  // Total = 100 pts: 月支 40, 日支 16, 時支 12, 年支 8, 月干 10, 時干 8, 年干 6
+  support += distributeBranchWeight(monthP.hiddenStems, [28, 8, 4]);
+  support += distributeBranchWeight(dayP.hiddenStems, [10, 4, 2]);
+  support += distributeBranchWeight(hourP.hiddenStems, [7, 3, 2]);
+  support += distributeBranchWeight(yearP.hiddenStems, [5, 2, 1]);
+  if (isSupport(monthP.stemElement)) support += 10;
+  if (isSupport(hourP.stemElement)) support += 8;
+  if (isSupport(yearP.stemElement)) support += 6;
+
+  const supportScore = Math.max(0, Math.min(100, Math.round(support)));
+  const drainScore = 100 - supportScore;
+
+  const monthMainEl = monthP.hiddenStems[0]?.element ?? monthP.branchElement;
+  const monthCommandRelation = isSupport(monthMainEl)
+    ? `得令（月支「${monthP.branch}」本氣屬${monthMainEl}，生扶日主）`
+    : `失令（月支「${monthP.branch}」本氣屬${monthMainEl}，剋洩耗日主）`;
+
+  let verdict: BaziStrengthVerdict;
+  if (supportScore >= 60) verdict = '偏旺';
+  else if (supportScore >= 53) verdict = '中和偏旺';
+  else if (supportScore >= 46) verdict = '中和';
+  else if (supportScore >= 39) verdict = '中和偏弱';
+  else verdict = '偏弱';
+
+  // Climate / 調候簡評
+  const mb = monthP.branch;
+  let climateNote = '四時氣溫相對溫和，以扶抑五行流通為主。';
+  if (['亥', '子', '丑'].includes(mb)) {
+    climateNote = `生於冬季「${mb}月」氣候偏寒濕，調候喜見「火」暖局，或適度「土」來制水固基。`;
+  } else if (['巳', '午', '未'].includes(mb)) {
+    climateNote = `生於夏季「${mb}月」氣候偏炎燥，調候喜見「水」潤澤降火，或濕土晦火生金。`;
+  } else if (['寅', '卯', '辰'].includes(mb)) {
+    climateNote = `生於春季「${mb}月」木氣生發，宜視原局火金多寡適度疏通。`;
+  } else if (['申', '酉', '戌'].includes(mb)) {
+    climateNote = `生於秋季「${mb}月」金氣肅殺收斂，宜視原局水火比例調和溫潤。`;
+  }
+
+  let favorableElements: FiveElement[];
+  let unfavorableElements: FiveElement[];
+
+  if (verdict === '偏旺' || verdict === '中和偏旺') {
+    // 喜食傷、財星、官殺（優先挑原局有氣但不過亢的洩耗五行）
+    const candidates: FiveElement[] = [outputEl, wealthEl, officerEl];
+    favorableElements = candidates.sort(
+      (a, b) => elementCounts[a] - elementCounts[b]
+    );
+    unfavorableElements = [resourceEl, dayMasterElement];
+  } else if (verdict === '偏弱' || verdict === '中和偏弱') {
+    favorableElements = [resourceEl, dayMasterElement];
+    unfavorableElements = [officerEl, wealthEl, outputEl];
+  } else {
+    // 中和局：優先補較稀缺五行並兼顧調候
+    const allEls: FiveElement[] = ['木', '火', '土', '金', '水'];
+    const sortedAsc = [...allEls].sort(
+      (a, b) => elementCounts[a] - elementCounts[b]
+    );
+    favorableElements = sortedAsc.slice(0, 2);
+    unfavorableElements = sortedAsc.slice(-1);
+  }
+
+  const rationale = `日主「${dayP.stem}${dayMasterElement}」${monthCommandRelation}，綜合月令、通根與天干生扶佔比 ${supportScore}%（剋洩耗 ${drainScore}%），判定為「${verdict}」。扶抑喜用神優先取「${favorableElements.join('、')}」，忌神偏重「${unfavorableElements.join('、')}」。`;
+
+  return {
+    verdict,
+    supportScore,
+    drainScore,
+    monthCommandRelation,
+    favorableElements,
+    unfavorableElements,
+    climateNote,
+    rationale,
+  };
+}
+
+function computeNatalInteractions(pillars: BaziPillar[]): BaziNatalInteraction[] {
+  const ordered = ['年柱', '月柱', '日柱', '時柱']
+    .map((lbl) => pillars.find((p) => p.label === lbl))
+    .filter((p): p is BaziPillar => Boolean(p));
+
+  const results: BaziNatalInteraction[] = [];
+  const seen = new Set<string>();
+
+  const pushUnique = (item: BaziNatalInteraction) => {
+    const key = `${item.kind}|${item.label}|${item.pillars}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      results.push(item);
+    }
+  };
+
+  // Pairwise Stems & Branches
+  for (let i = 0; i < ordered.length; i++) {
+    for (let j = i + 1; j < ordered.length; j++) {
+      const a = ordered[i];
+      const b = ordered[j];
+      const pairPillars = `${a.label} × ${b.label}`;
+
+      // 天干五合
+      for (const [s1, s2, label] of STEM_COMBINATIONS) {
+        if ((a.stem === s1 && b.stem === s2) || (a.stem === s2 && b.stem === s1)) {
+          pushUnique({
+            kind: '天干五合',
+            label,
+            pillars: pairPillars,
+            tone: 'harmony',
+            summary: `${pairPillars}天干相合，代表外在互動與資源容易產生連結與牽絆。`,
+          });
+        }
+      }
+
+      // 地支六合
+      for (const [b1, b2, label] of BRANCH_SIX_HARMONY) {
+        if (
+          (a.branch === b1 && b.branch === b2) ||
+          (a.branch === b2 && b.branch === b1)
+        ) {
+          pushUnique({
+            kind: '地支六合',
+            label,
+            pillars: pairPillars,
+            tone: 'harmony',
+            summary: `${pairPillars}地支六合，內在默契與私下助力強，容易形成穩定同盟。`,
+          });
+        }
+      }
+
+      // 地支六沖
+      for (const [b1, b2, label] of BRANCH_SIX_CLASH) {
+        if (
+          (a.branch === b1 && b.branch === b2) ||
+          (a.branch === b2 && b.branch === b1)
+        ) {
+          pushUnique({
+            kind: '地支六沖',
+            label,
+            pillars: pairPillars,
+            tone: 'clash',
+            summary: `${pairPillars}地支相沖，內在拉扯與環境變動感較強，適合主動求變而非硬撐。`,
+          });
+        }
+      }
+
+      // 地支六害
+      for (const [b1, b2, label] of BRANCH_SIX_HARM) {
+        if (
+          (a.branch === b1 && b.branch === b2) ||
+          (a.branch === b2 && b.branch === b1)
+        ) {
+          pushUnique({
+            kind: '地支六害',
+            label,
+            pillars: pairPillars,
+            tone: 'caution',
+            summary: `${pairPillars}地支相害，細節處容易出現溝通落差或期待不對等，宜把規則講清。`,
+          });
+        }
+      }
+
+      // 地支相刑（子卯刑、自刑）
+      if (
+        (a.branch === '子' && b.branch === '卯') ||
+        (a.branch === '卯' && b.branch === '子')
+      ) {
+        pushUnique({
+          kind: '地支相刑',
+          label: '子卯無禮之刑',
+          pillars: pairPillars,
+          tone: 'caution',
+          summary: `${pairPillars}見子卯相刑，情緒與界線感較敏銳，親近關係中更需保持分寸。`,
+        });
+      }
+      if (
+        a.branch === b.branch &&
+        ['辰', '午', '酉', '亥'].includes(a.branch)
+      ) {
+        pushUnique({
+          kind: '地支相刑',
+          label: `${a.branch}${b.branch}自刑`,
+          pillars: pairPillars,
+          tone: 'caution',
+          summary: `${pairPillars}見自刑，容易自我要求過高或反覆糾結，宜練習適度放過自己。`,
+        });
+      }
+    }
+  }
+
+  // 地支三合（三支全見）
+  const branchSet = new Set(ordered.map((p) => p.branch));
+  for (const tri of BRANCH_THREE_HARMONY) {
+    if (tri.branches.every((br) => branchSet.has(br))) {
+      const involved = ordered
+        .filter((p) => tri.branches.includes(p.branch))
+        .map((p) => p.label)
+        .join(' × ');
+      pushUnique({
+        kind: '地支三合',
+        label: tri.label,
+        pillars: involved,
+        tone: 'harmony',
+        summary: `原局成${tri.label}，氣場匯聚力強，相關五行能量在人生中具主導影響。`,
+      });
+    }
+  }
+
+  // 三刑（寅巳申 / 丑戌未）
+  if (['寅', '巳', '申'].every((br) => branchSet.has(br))) {
+    pushUnique({
+      kind: '地支相刑',
+      label: '寅巳申三刑',
+      pillars: ordered
+        .filter((p) => ['寅', '巳', '申'].includes(p.branch))
+        .map((p) => p.label)
+        .join(' × '),
+      tone: 'clash',
+      summary: '原局見寅巳申三刑，行事魄力足但易急躁衝撞，重要合作宜留緩衝與風控。',
+    });
+  }
+  if (['丑', '戌', '未'].every((br) => branchSet.has(br))) {
+    pushUnique({
+      kind: '地支相刑',
+      label: '丑戌未三刑',
+      pillars: ordered
+        .filter((p) => ['丑', '戌', '未'].includes(p.branch))
+        .map((p) => p.label)
+        .join(' × '),
+      tone: 'caution',
+      summary: '原局見丑戌未三刑，承壓與執著度高，宜定期整理內在壓力與釋放固執。',
+    });
+  }
+
+  return results;
+}
+
   // Target Date Flow (流年 / 流月 / 流日)
   const targetSolarTime = SolarTime.fromYmdHms(tYear, tMonth, tDay, 12, 0, 0);
   const targetEightChar = targetSolarTime.getLunarHour().getEightChar();
@@ -642,6 +994,13 @@ export function calculateBaziChart(
   const monthPillar = buildFlowPillar(tMonthCycle, '流月', `${tMonth}月令`);
   const dayPillar = buildFlowPillar(tDayCycle, '流日', `${tMonth}/${tDay}`);
 
+  const strengthAnalysis = computeBaziStrength(
+    pillars,
+    dayMasterElement,
+    elementCounts
+  );
+  const natalInteractions = computeNatalInteractions(pillars);
+
   return {
     pillars,
     dayMaster: {
@@ -651,6 +1010,8 @@ export function calculateBaziChart(
     },
     dayKongWang,
     elementCounts,
+    strengthAnalysis,
+    natalInteractions,
     startAgeDescription,
     isForward,
     decadeFortunes,

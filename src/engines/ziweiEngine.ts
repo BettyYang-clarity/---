@@ -110,6 +110,7 @@ export function calculateZiweiChart(
     if (p.name === '命宮') mingPalaceIndex = idx;
     if (p.isBodyPalace) bodyPalaceIndex = idx;
 
+    const majors = mapStars(p.majorStars);
     return {
       index: idx,
       name: p.name,
@@ -117,7 +118,9 @@ export function calculateZiweiChart(
       isOriginalPalace: p.isOriginalPalace,
       heavenlyStem: p.heavenlyStem,
       earthlyBranch: p.earthlyBranch,
-      majorStars: mapStars(p.majorStars),
+      majorStars: majors,
+      isEmptyPalace: majors.length === 0,
+      borrowedMajorStars: [],
       minorStars: mapStars(p.minorStars),
       adjectiveStars: mapStars(p.adjectiveStars),
       changsheng12: p.changsheng12,
@@ -133,6 +136,17 @@ export function calculateZiweiChart(
       monthlyStars: extractScopeStars(horoscope.monthly.stars, idx),
       dailyStars: extractScopeStars(horoscope.daily.stars, idx),
     };
+  });
+
+  // Classical Empty Palace Borrowing (空宮借對宮主星)
+  palaces.forEach((p, idx) => {
+    if (p.isEmptyPalace) {
+      const opposite = palaces[(idx + 6) % 12];
+      if (opposite && opposite.majorStars.length > 0) {
+        p.borrowedMajorStars = opposite.majorStars.map((s) => ({ ...s }));
+        p.borrowedFromPalaceName = opposite.name;
+      }
+    }
   });
 
   const makeMutagenRow = (

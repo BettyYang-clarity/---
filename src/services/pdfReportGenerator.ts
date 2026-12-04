@@ -154,9 +154,9 @@ export function buildScopeExecutiveDigest(
         headline: `${targetDate.slice(0, 7)} 流月節律與月令調運報告（${ziwei.activeMonthlyInfo.ganZhi}月）`,
         mutagenLabel,
         mutagenLine,
-        ziweiPoint: `流月命宮落本命「${monthlyPalace.name}」（${ziwei.activeMonthlyInfo.ganZhi}），主星：${monthlyPalace.majorStars.map((s) => s.name).join('、') || '空宮借對宮'}`,
-        baziPoint: `流月「${bazi.targetFlow.monthPillar.ganZhi}」（${bazi.targetFlow.monthPillar.tenStar} · ${bazi.targetFlow.monthPillar.terrain}），神煞：${bazi.targetFlow.monthPillar.shenSha.map((s) => s.name).join('、') || '無'}`,
-        tarotPoint: `所屬年度流年原型「${tarot.currentYearCard.card.name}」（${tarot.currentYearCard.card.keywords.slice(0, 2).join('・')}）`,
+        ziweiPoint: `流月命宮落本命「${monthlyPalace.name}」（${ziwei.activeMonthlyInfo.ganZhi}），主星：${monthlyPalace.majorStars.map((s) => s.name).join('、') || (monthlyPalace.borrowedMajorStars.length > 0 ? `空宮借${monthlyPalace.borrowedFromPalaceName}（${monthlyPalace.borrowedMajorStars.map((s) => s.name).join('、')}）` : '空宮')}`,
+        baziPoint: `流月「${bazi.targetFlow.monthPillar.ganZhi}」（${bazi.targetFlow.monthPillar.tenStar} · ${bazi.targetFlow.monthPillar.terrain}），喜用：${bazi.strengthAnalysis.favorableElements.join('、')}`,
+        tarotPoint: `個人流月牌「${tarot.currentMonthCard.card.displayNumber} ${tarot.currentMonthCard.card.name}」（${tarot.currentMonthCard.formula}）· 年度流年「${tarot.currentYearCard.card.name}」`,
       };
     case 'daily':
       return {
@@ -2970,7 +2970,11 @@ function renderDeterministicThreeSystemsFallback(
   const body = ziwei.palaces[ziwei.bodyPalaceIndex];
   const decPalace = ziwei.palaces[ziwei.activeDecadalInfo.index];
   const yrPalace = ziwei.palaces[ziwei.activeYearlyInfo.index];
-  const mingStars = ming.majorStars.map((s) => s.name).join('、') || '空宮（借對宮星曜）';
+  const mingStars =
+    ming.majorStars.map((s) => s.name).join('、') ||
+    (ming.borrowedMajorStars.length > 0
+      ? `空宮借對宮${ming.borrowedFromPalaceName}（${ming.borrowedMajorStars.map((s) => s.name).join('、')}）`
+      : '空宮（借對宮星曜）');
   const sortedEls = (Object.entries(bazi.elementCounts) as Array<[FiveElement, number]>).sort(
     (a, b) => b[1] - a[1]
   );
@@ -3005,14 +3009,19 @@ function renderDeterministicThreeSystemsFallback(
   drawClientEditorialCard(doc, {
     kicker: '二、子平八字｜看你的先天能量底盤與節奏',
     accent: COLORS.pine,
-    badge: `命盤座標：日主「${bazi.dayMaster.stem}（${bazi.dayMaster.yinYang}${bazi.dayMaster.element}）」 · 五行偏旺「${strongestEl[0]}（${strongestEl[1]}）」／偏弱「${weakestEl[0]}（${weakestEl[1]}）」`,
-    headline: `你是「${bazi.dayMaster.yinYang}${bazi.dayMaster.element}」特質，能量運用與環境適配是關鍵`,
+    badge: `命盤座標：日主「${bazi.dayMaster.stem}（${bazi.dayMaster.yinYang}${bazi.dayMaster.element}）」 · 身強弱「${bazi.strengthAnalysis.verdict}」 · 喜用「${bazi.strengthAnalysis.favorableElements.join('、')}」／忌「${bazi.strengthAnalysis.unfavorableElements.join('、')}」`,
+    headline: `你是「${bazi.dayMaster.yinYang}${bazi.dayMaster.element}」特質（${bazi.strengthAnalysis.verdict}），善用「${bazi.strengthAnalysis.favorableElements.join('、')}」能量是關鍵`,
     bgTint: '#F5FAF7',
     blocks: [
       {
-        label: '五行結構與節奏',
+        label: '身強弱與喜用神分析',
         labelColor: COLORS.pine,
-        text: `你的能量底盤以「${bazi.dayMaster.stem}（${bazi.dayMaster.yinYang}${bazi.dayMaster.element}）」為核心，整體五行中「${strongestEl[0]}」能量最豐沛、「${weakestEl[0]}」相對稀缺。工作與生活安排上，善用自己最強的能量發揮優勢，同時留意補足偏弱環節，能大幅降低內耗。`,
+        text: `${bazi.strengthAnalysis.rationale} ${bazi.strengthAnalysis.climateNote}`,
+      },
+      {
+        label: '五行結構與節奏',
+        labelColor: COLORS.inkGreen,
+        text: `整體五行中「${strongestEl[0]}」能量最豐沛、「${weakestEl[0]}」相對稀缺。工作與生活安排上，順著喜用五行「${bazi.strengthAnalysis.favorableElements.join('、')}」的環境與節奏佈局，能大幅降低內耗。`,
       },
       {
         label: '大運與流年氣場',

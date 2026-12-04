@@ -277,6 +277,20 @@ export const ZiweiTab: React.FC<ZiweiTabProps> = ({
                   </span>
                 );
               })
+            ) : palace.borrowedMajorStars.length > 0 ? (
+              <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                <span className="text-[10px] italic text-[#8A948F]">
+                  借{palace.borrowedFromPalaceName}：
+                </span>
+                {palace.borrowedMajorStars.map((star) => (
+                  <span
+                    key={`borrow-${star.name}`}
+                    className="font-serif text-[12px] italic text-[#9C2F22]/75"
+                  >
+                    {star.name}
+                  </span>
+                ))}
+              </div>
             ) : (
               <span className="text-[11px] italic text-[#9EA8A4]">空宮</span>
             )}

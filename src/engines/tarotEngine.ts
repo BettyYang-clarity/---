@@ -2,6 +2,7 @@ import {
   TarotArcanaInfo,
   TarotChartResult,
   TarotConstellation,
+  TarotMonthEntry,
   TarotYearEntry,
 } from '../types/holistic';
 
@@ -487,6 +488,26 @@ export function calculateTarotChart(
 
   const currentYearCard = computeYearEntry(bMonth, bDay, currentCycleYear, true);
 
+  // 4. Personal Month Card (Mary K. Greer: Personal Year raw number + target calendar month)
+  const monthSum = currentYearCard.rawNumber + tMonth;
+  const monthRawNumber = reduceToArcana(monthSum);
+  const monthCard = getArcanaByNumber(monthRawNumber);
+  const monthRootNum =
+    monthRawNumber >= 10 ? reduceToSingleDigit(monthRawNumber) : null;
+  const monthRootCard =
+    monthRootNum !== null ? getArcanaByNumber(monthRootNum) : null;
+  const currentMonthCard: TarotMonthEntry = {
+    year: tYear,
+    month: tMonth,
+    rawNumber: monthRawNumber,
+    formula:
+      monthSum === monthRawNumber
+        ? `流年 ${currentYearCard.rawNumber} + ${tMonth}月 = ${monthRawNumber}`
+        : `流年 ${currentYearCard.rawNumber} + ${tMonth}月 = ${monthSum} → ${monthRawNumber}`,
+    card: monthCard,
+    rootCard: monthRootCard,
+  };
+
   const yearTrajectory: TarotYearEntry[] = [-2, -1, 0, 1, 2].map((offset) =>
     computeYearEntry(bMonth, bDay, currentCycleYear + offset, offset === 0)
   );
@@ -503,6 +524,7 @@ export function calculateTarotChart(
     constellation,
     shadowCards,
     currentYearCard,
+    currentMonthCard,
     nextSwitchDate,
     yearTrajectory,
   };
