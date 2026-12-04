@@ -135,6 +135,7 @@ export default function App() {
   const [syncError, setSyncError] = useState<string | null>(null);
 
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
+  const [previewBirthTime, setPreviewBirthTime] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
   const [targetDate, setTargetDate] = useState<string>(() => getTodayYMD());
   const [activeScope, setActiveScope] = useState<HoroscopeScope>('yearly');
@@ -239,25 +240,76 @@ export default function App() {
     [clients, selectedClientId]
   );
 
+  // Reset temporary birth-hour rectification preview whenever switching client
+  useEffect(() => {
+    setPreviewBirthTime(null);
+  }, [activeClient?.id]);
+
+  const effectiveClient = useMemo(() => {
+    if (!activeClient) return null;
+    if (!previewBirthTime || previewBirthTime === activeClient.birthTime) {
+      return activeClient;
+    }
+    return { ...activeClient, birthTime: previewBirthTime };
+  }, [activeClient, previewBirthTime]);
+
+  const isPreviewingBirthTime = Boolean(
+    activeClient && previewBirthTime && previewBirthTime !== activeClient.birthTime
+  );
+
+  const handleStepShichen = (delta: -1 | 1) => {
+    if (!effectiveClient) return;
+    const [hStr] = effectiveClient.birthTime.split(':');
+    const h = Number(hStr);
+    // Step cleanly by ±2 hours across the 12 traditional shichen, anchoring at :30 to avoid boundary ambiguity
+    const nextHour = (h + delta * 2 + 24) % 24;
+    const nextTime = `${String(nextHour).padStart(2, '0')}:30`;
+    setPreviewBirthTime(nextTime);
+  };
+
+  const handleApplyPreviewBirthTime = async () => {
+    if (!activeClient || !previewBirthTime) return;
+    setSyncError(null);
+    if (isCloudActive && user) {
+      try {
+        await updateFirestoreClient(user.uid, activeClient.id, {
+          birthTime: previewBirthTime,
+        });
+        setPreviewBirthTime(null);
+        showTransientNotice(`已將「${activeClient.name}」的正式出生時間更新為 ${previewBirthTime}。`);
+      } catch (err) {
+        setSyncError(formatSyncError(err, '更新雲端出生時間失敗，請稍後再試。'));
+      }
+      return;
+    }
+
+    await clientStorage.update(activeClient.id, { birthTime: previewBirthTime });
+    const list = await clientStorage.list();
+    setClients(list);
+    setLocalClientsSnapshot(list);
+    setPreviewBirthTime(null);
+    showTransientNotice(`已將「${activeClient.name}」的正式出生時間更新為 ${previewBirthTime}。`);
+  };
+
   // Compute all three engines deterministically using iztro, tyme4ts, and Mary K. Greer math
   const charts = useMemo(() => {
-    if (!activeClient) return null;
+    if (!effectiveClient) return null;
     try {
       const ziwei = calculateZiweiChart(
-        activeClient.birthDate,
-        activeClient.birthTime,
-        activeClient.gender,
+        effectiveClient.birthDate,
+        effectiveClient.birthTime,
+        effectiveClient.gender,
         targetDate
       );
       const bazi = calculateBaziChart(
-        activeClient.birthDate,
-        activeClient.birthTime,
-        activeClient.gender,
+        effectiveClient.birthDate,
+        effectiveClient.birthTime,
+        effectiveClient.gender,
         targetDate
       );
-      const tarot = calculateTarotChart(activeClient.birthDate, targetDate);
+      const tarot = calculateTarotChart(effectiveClient.birthDate, targetDate);
       const payload = buildHolisticPayload(
-        activeClient,
+        effectiveClient,
         ziwei,
         bazi,
         tarot,
@@ -269,7 +321,7 @@ export default function App() {
       console.error('Chart calculation error:', err);
       return null;
     }
-  }, [activeClient, targetDate, activeScope]);
+  }, [effectiveClient, targetDate, activeScope]);
 
   const handleCreateOrUpdateClient = async (input: ClientInput) => {
     setSyncError(null);
@@ -1107,29 +1159,43 @@ export default function App() {
               );
             })()}
 
-            {/* Scope Segmented Control */}
-            <div
-              role="group"
-              aria-label="運限層級切換"
-              className="flex items-center gap-0.5 rounded-md border border-[#DDD6C7] bg-[#EFEBE2] p-0.5"
-            >
-              {HOROSCOPE_SCOPES.map((scope) => {
-                const isActive = activeScope === scope.id;
-                return (
-                  <button
-                    key={scope.id}
-                    type="button"
-                    onClick={() => setActiveScope(scope.id)}
-                    className={`rounded px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                      isActive
-                        ? 'bg-[#152924] text-[#FAF8F3]'
-                        : 'text-[#4C5A55] hover:text-[#152924]'
-                    }`}
-                  >
-                    {scope.label}
-                  </button>
-                );
-              })}
+            {/* Scope Segmented Control (Primary 4 scopes + subtle Daily toggle) */}
+            <div className="flex items-center gap-2">
+              <div
+                role="group"
+                aria-label="運限層級切換"
+                className="flex items-center gap-0.5 rounded-md border border-[#DDD6C7] bg-[#EFEBE2] p-0.5"
+              >
+                {HOROSCOPE_SCOPES.filter((s) => s.id !== 'daily').map((scope) => {
+                  const isActive = activeScope === scope.id;
+                  return (
+                    <button
+                      key={scope.id}
+                      type="button"
+                      onClick={() => setActiveScope(scope.id)}
+                      className={`rounded px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                        isActive
+                          ? 'bg-[#152924] text-[#FAF8F3]'
+                          : 'text-[#4C5A55] hover:text-[#152924]'
+                      }`}
+                    >
+                      {scope.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveScope('daily')}
+                title="細查特定單日氣場（擇日／流日用）"
+                className={`rounded border px-2 py-1 text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  activeScope === 'daily'
+                    ? 'border-[#152924] bg-[#152924] text-[#FAF8F3]'
+                    : 'border-[#DDD6C7] bg-white text-[#73807B] hover:border-[#9A7B3E] hover:text-[#152924]'
+                }`}
+              >
+                流日
+              </button>
             </div>
           </div>
 
@@ -1245,9 +1311,71 @@ export default function App() {
                     pdfFeedback={pdfFeedback}
                   />
                 )}
+                {(activeTab === 'ziwei' || activeTab === 'bazi') &&
+                  effectiveClient && (
+                    <div
+                      className={`mb-4 flex flex-wrap items-center justify-between gap-2.5 rounded-lg border px-4 py-2.5 text-xs ${
+                        isPreviewingBirthTime
+                          ? 'border-[#8C6830] bg-[#FCF9F0]'
+                          : 'border-[#DDD6C7] bg-white'
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold text-[#152924]">
+                          快速定盤試盤
+                        </span>
+                        <span className="font-mono text-[#52605B] tabular-nums">
+                          目前顯示：{effectiveClient.birthTime}（{charts.ziwei.time} ·{' '}
+                          {charts.ziwei.timeRange}）
+                        </span>
+                        {isPreviewingBirthTime && (
+                          <span className="rounded bg-[#8C6830] px-1.5 py-0.5 text-[10.5px] font-semibold text-white">
+                            試盤中（原紀錄 {activeClient.birthTime}）
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleStepShichen(-1)}
+                          className="inline-flex items-center gap-1 rounded border border-[#D4CCB9] bg-[#FAF8F3] px-2.5 py-1 text-xs font-medium text-[#152924] transition-colors hover:bg-[#EFEAE0]"
+                        >
+                          <ChevronLeft className="h-3.5 w-3.5" />
+                          上個時辰
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleStepShichen(1)}
+                          className="inline-flex items-center gap-1 rounded border border-[#D4CCB9] bg-[#FAF8F3] px-2.5 py-1 text-xs font-medium text-[#152924] transition-colors hover:bg-[#EFEAE0]"
+                        >
+                          下個時辰
+                          <ChevronRight className="h-3.5 w-3.5" />
+                        </button>
+                        {isPreviewingBirthTime && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => void handleApplyPreviewBirthTime()}
+                              className="rounded bg-[#152924] px-2.5 py-1 text-xs font-medium text-[#FAF8F3] transition-colors hover:bg-[#23433B]"
+                            >
+                              套用為正式時辰
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setPreviewBirthTime(null)}
+                              className="rounded border border-[#D4CCB9] bg-white px-2.5 py-1 text-xs text-[#64736D] hover:text-[#152924]"
+                            >
+                              還原
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  )}
                 {activeTab === 'ziwei' && (
                   <ZiweiTab
-                    client={activeClient}
+                    client={effectiveClient ?? activeClient}
                     ziwei={charts.ziwei}
                     activeScope={activeScope}
                     payload={charts.payload}
@@ -1256,7 +1384,7 @@ export default function App() {
                 )}
                 {activeTab === 'bazi' && (
                   <BaziTab
-                    client={activeClient}
+                    client={effectiveClient ?? activeClient}
                     bazi={charts.bazi}
                     targetDate={targetDate}
                     activeScope={activeScope}

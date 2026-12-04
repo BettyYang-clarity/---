@@ -91,6 +91,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
   const [showFreeform, setShowFreeform] = useState(
     Boolean(parsedNotes.freeformNotes.trim())
   );
+  const [showRawChartsSummary, setShowRawChartsSummary] = useState(false);
   const [savedIndicator, setSavedIndicator] = useState(false);
   const [isPdfModalOpen, setIsPdfModalOpen] = useState(false);
 
@@ -384,8 +385,26 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
         onSelectTargetDate={onSelectTargetDate}
       />
 
-      {/* Three-System Raw Data Synthesis & Consultant Notes */}
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+      {/* Collapsible Three-System Raw Data Synthesis (De-cluttered by default) */}
+      <div className="rounded-lg border border-[#DDD6C7] bg-[#FAF8F3]">
+        <button
+          type="button"
+          onClick={() => setShowRawChartsSummary((v) => !v)}
+          className="flex w-full items-center justify-between px-5 py-3 text-left text-xs font-semibold text-[#354540] transition-colors hover:text-[#152924]"
+        >
+          <span>
+            {showRawChartsSummary
+              ? '▾ 收合三系統盤面原始速查卡（紫微・八字・塔羅）'
+              : '▸ 展開三系統盤面原始速查卡（紫微・八字・塔羅細節）'}
+          </span>
+          <span className="font-normal text-[#7A8782]">
+            日常可透過上方分頁檢視完整排盤
+          </span>
+        </button>
+
+        {showRawChartsSummary && (
+          <div className="space-y-5 border-t border-[#ECE6DA] p-4">
+            <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
         {/* 1. Tarot Archetype Summary */}
         <section className="rounded-lg border border-[#DDD6C7] bg-white p-5">
           <div className="flex items-center justify-between border-b border-[#ECE6DA] pb-3">
@@ -648,6 +667,9 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
           </div>
         </div>
       </section>
+          </div>
+        )}
+      </div>
 
       {/* Client Real-World Context, Feedback & Observation Comment Journal */}
       <section className="rounded-lg border border-[#DDD6C7] bg-white p-5 space-y-4">

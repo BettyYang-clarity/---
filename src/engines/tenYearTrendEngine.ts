@@ -8,6 +8,7 @@ import {
   TenYearTurningPoint,
 } from '../types/holistic';
 import { calculateTarotChart } from './tarotEngine';
+import { calculateBaziChart } from './baziEngine';
 
 // Ensure 勸學齋 rules (zh-TW + 庚干四化：陽武陰同)
 let configured = false;
@@ -384,6 +385,19 @@ export function calculateTenYearTrend(
   }
 
   // Reference baseline previous year (startYear - 1) to detect transitions on year 0 accurately
+  const baziRef = calculateBaziChart(
+    client.birthDate,
+    client.birthTime,
+    client.gender,
+    `${startYear}-06-15`
+  );
+  const favorableElementSet = new Set<FiveElement>(
+    baziRef.strengthAnalysis.favorableElements
+  );
+  const unfavorableElementSet = new Set<FiveElement>(
+    baziRef.strengthAnalysis.unfavorableElements
+  );
+
   const prevYearHoroscope = astrolabe.horoscope(`${startYear - 1}-06-15`);
   let prevZiweiDecadalIdx = prevYearHoroscope.decadal.index;
   const prevBaziDecade =
@@ -577,13 +591,34 @@ export function calculateTenYearTrend(
         : '歲運伏吟';
     }
 
+    // Favorable / Unfavorable Element Alignment from weighted Bazi Strength Analysis
+    const yStemEl = yStem.getElement().getName() as FiveElement;
+    const yBranchEl = yBranch.getElement().getName() as FiveElement;
+    let favorableDelta = 0;
+    if (favorableElementSet.has(yStemEl)) favorableDelta += 5;
+    else if (unfavorableElementSet.has(yStemEl)) favorableDelta -= 4.5;
+    if (favorableElementSet.has(yBranchEl)) favorableDelta += 7;
+    else if (unfavorableElementSet.has(yBranchEl)) favorableDelta -= 6;
+
+    if (favorableDelta >= 7) {
+      auspiciousStars.unshift('喜用助運');
+    } else if (favorableDelta <= -6) {
+      cautionStars.unshift('忌神承壓');
+    }
+
     // Decade terrain slight baseline
     const decTerrainBias = activeDecade
       ? (TERRAIN_SCORE[activeDecade.terrain] ?? 0) * 0.25
       : 0;
 
     const baziScore = clamp(
-      60 + tenStarDelta + terrainDelta * 0.85 + shenShaDelta + branchDelta + decTerrainBias,
+      60 +
+        tenStarDelta +
+        favorableDelta +
+        terrainDelta * 0.85 +
+        shenShaDelta +
+        branchDelta +
+        decTerrainBias,
       24,
       96
     );
