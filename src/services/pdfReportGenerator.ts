@@ -51,10 +51,14 @@ export const DEFAULT_PDF_SECTIONS: PdfExportSections = {
   consultantNotes: true,
 };
 
-// High-DPI A4 Canvas dimensions (210mm x 297mm @ ~192 DPI)
-const PAGE_W = 1588;
-const PAGE_H = 2246;
-const MARGIN_X = 96;
+// High-DPI A4 Canvas backing resolution (210mm x 297mm @ ~192 DPI)
+// Logical coordinate space scaled by 1.28x (+~2pt readable A4 typography across all sections)
+const BACKING_W = 1588;
+const BACKING_H = 2246;
+const PDF_FONT_SCALE = 1.28;
+const PAGE_W = Math.round(BACKING_W / PDF_FONT_SCALE);
+const PAGE_H = Math.round(BACKING_H / PDF_FONT_SCALE);
+const MARGIN_X = 68;
 const CONTENT_W = PAGE_W - MARGIN_X * 2;
 const HEADER_SAFE_Y = 124;
 const FOOTER_SAFE_Y = PAGE_H - 114;
@@ -221,12 +225,13 @@ class EditorialCanvasDoc {
 
   newPage(isFirst = false) {
     const canvas = document.createElement('canvas');
-    canvas.width = PAGE_W;
-    canvas.height = PAGE_H;
+    canvas.width = BACKING_W;
+    canvas.height = BACKING_H;
     const ctx = canvas.getContext('2d');
     if (!ctx) {
       throw new Error('無法初始化 PDF 繪圖畫布');
     }
+    ctx.setTransform(BACKING_W / PAGE_W, 0, 0, BACKING_H / PAGE_H, 0, 0);
     this.pages.push(canvas);
     this.ctx = ctx;
 
@@ -235,7 +240,7 @@ class EditorialCanvasDoc {
 
     ctx.strokeStyle = COLORS.hairline;
     ctx.lineWidth = 1.5;
-    ctx.strokeRect(48, 48, PAGE_W - 96, PAGE_H - 96);
+    ctx.strokeRect(36, 36, PAGE_W - 72, PAGE_H - 72);
 
     this.resetTextState();
 
@@ -388,6 +393,7 @@ class EditorialCanvasDoc {
     this.pages.forEach((canvas, idx) => {
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
+      ctx.setTransform(BACKING_W / PAGE_W, 0, 0, BACKING_H / PAGE_H, 0, 0);
 
       const lineY = PAGE_H - 96;
       ctx.setLineDash([]);
